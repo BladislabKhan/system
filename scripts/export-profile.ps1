@@ -10,7 +10,7 @@ $ErrorActionPreference = 'Stop'
 $ctx = Get-ProfileContext
 $repo = $ctx.RepoRoot
 if ([string]::IsNullOrWhiteSpace($ReleaseTag)) { $ReleaseTag = 'profile-' + (Get-Date -Format 'yyyyMMdd') }
-if ($ReleaseTag -notmatch '^profile-\d{8}$') { throw 'ReleaseTag must use profile-YYYYMMDD format.' }
+if ($ReleaseTag -cnotmatch '^profile-\d{8}(?:-v[1-9]\d*)?$') { throw 'ReleaseTag must use profile-YYYYMMDD or profile-YYYYMMDD-vN where N is positive.' }
 $config = Read-ProfileCodexConfig $ctx.ConfigPath
 $files = New-Object System.Collections.Generic.List[object]
 $kitSkillNames = @()

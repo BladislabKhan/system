@@ -33,16 +33,23 @@ For the first substantive task in a project with missing context, the router run
 
 Use `rollback.ps1` with a backup ID shown by the installer to restore managed settings. The scripts must refuse to overwrite files changed outside the kit's last recorded hash.
 
+## Task and subagent lifecycle
+
+- Simple one-step work stays in the parent session. For substantive work, QS triages first and remains the quality gate through the final review; only the relevant Skills and specialists are used.
+- The parent waits for all selected specialists, then gives QS the diff and their evidence. QS returns `PASS`, `FAIL`, or `PARTIAL`; failed work gets a bounded correction and a focused recheck before QS reviews again.
+- Keep at most two specialists active and three task subagents total, including QS. Close task-specific agent threads after review and evidence collection; installed TOML roles remain available for future tasks.
+- Do not present the final task result before QS's verdict and cleanup. Report any remaining active thread or `NOT TESTED` check.
+
 ## Windows profile archive
 
 Export the current user-managed Skills, five Kit agents, enabled plugins, and portable allowlisted preferences to one ZIP. The exporter omits the raw `config.toml`, auth/session data, memories, history, local caches, and machine-specific paths. It previews first:
 
 ```powershell
-.\scripts\export-profile.ps1 -OutputPath "$env:LOCALAPPDATA\CodexKit\archives\codex-kit-profile.zip" -ReleaseTag 'profile-20261029'
-.\scripts\export-profile.ps1 -OutputPath "$env:LOCALAPPDATA\CodexKit\archives\codex-kit-profile.zip" -ReleaseTag 'profile-20261029' -Apply
+.\scripts\export-profile.ps1 -OutputPath "$env:LOCALAPPDATA\CodexKit\archives\codex-kit-profile.zip" -ReleaseTag 'profile-20261029-v2'
+.\scripts\export-profile.ps1 -OutputPath "$env:LOCALAPPDATA\CodexKit\archives\codex-kit-profile.zip" -ReleaseTag 'profile-20261029-v2' -Apply
 ```
 
-For each release, export with that release's tag, then upload the asset as `codex-kit-profile.zip`. Current private asset: [profile-20261029 ZIP](https://github.com/BladislabKhan/codex-kit/releases/download/profile-20261029/codex-kit-profile.zip). The Obsidian pointer note records its verified SHA-256.
+For each release, export with that release's tag, then upload the asset as `codex-kit-profile.zip`. Current private asset: [profile-20261029-v2 ZIP](https://github.com/BladislabKhan/codex-kit/releases/download/profile-20261029-v2/codex-kit-profile.zip). Legacy `profile-YYYYMMDD` tags remain valid; follow-up releases use `profile-YYYYMMDD-vN`. The exporter keeps the legacy date-only default; when that date already has a release, pass the next `-vN` explicitly. The Obsidian pointer note records the verified SHA-256.
 
 After reinstalling Windows, install Git, Codex CLI, and GitHub CLI. Sign in with access to the private repository, clone the Kit, and check out the Git tag matching the profile release. Run the restore script from that clone. Preview does not change the profile; Apply checks the archive SHA-256 against the exact GitHub Release asset before extraction or writes, then confirms every packaged Kit file matches the trusted clone. Plugins are installed from their configured marketplaces; if Codex asks for authentication, sign in and rerun restore.
 
@@ -50,9 +57,9 @@ After reinstalling Windows, install Git, Codex CLI, and GitHub CLI. Sign in with
 gh auth login
 gh repo clone BladislabKhan/codex-kit "$env:LOCALAPPDATA\CodexKit\codex-kit"
 Set-Location "$env:LOCALAPPDATA\CodexKit\codex-kit"
-git checkout profile-20261029
+git checkout profile-20261029-v2
 New-Item -ItemType Directory -Force -Path "$env:LOCALAPPDATA\CodexKit\archives" | Out-Null
-gh release download profile-20261029 --repo BladislabKhan/codex-kit --pattern codex-kit-profile.zip --dir "$env:LOCALAPPDATA\CodexKit\archives"
+gh release download profile-20261029-v2 --repo BladislabKhan/codex-kit --pattern codex-kit-profile.zip --dir "$env:LOCALAPPDATA\CodexKit\archives"
 .\scripts\restore-profile.ps1 -ArchivePath "$env:LOCALAPPDATA\CodexKit\archives\codex-kit-profile.zip"
 .\scripts\restore-profile.ps1 -ArchivePath "$env:LOCALAPPDATA\CodexKit\archives\codex-kit-profile.zip" -Apply
 ```

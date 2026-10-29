@@ -116,7 +116,7 @@ function Get-ProfilePreferencePlan([string]$Path,[object[]]$Preferences) {
 }
 function Get-ProfileDestinations([string]$Root,$Data) {
     if($Data.schemaVersion -ne 1 -or $null -eq $Data.skills -or $null -eq $Data.preferences -or $null -eq $Data.plugins -or $null -eq $Data.marketplaces){throw 'Profile payload is invalid.'}
-    if($Data.release.owner -cne 'BladislabKhan' -or $Data.release.repository -cne 'codex-kit' -or [string]$Data.release.tag -notmatch '^profile-\d{8}$' -or $Data.release.asset -cne 'codex-kit-profile.zip'){throw 'Profile release provenance metadata is invalid.'}
+    if($Data.release.owner -cne 'BladislabKhan' -or $Data.release.repository -cne 'codex-kit' -or [string]$Data.release.tag -cnotmatch '^profile-\d{8}(?:-v[1-9]\d*)?$' -or $Data.release.asset -cne 'codex-kit-profile.zip'){throw 'Profile release provenance metadata is invalid.'}
     $declared=@{}
     foreach($s in @($Data.skills)){
         if($s.root -notin @('user-agents','codex-home') -or [string]$s.name -notmatch '^[A-Za-z0-9._-]+$' -or $s.name -in @('.','..')){throw 'Profile skill declaration is invalid.'}
@@ -295,7 +295,7 @@ try{
         try{$archiveData=$profileReader.ReadToEnd()|ConvertFrom-Json}finally{$profileReader.Dispose()}
     }finally{$archiveZip.Dispose()}
 }finally{$archiveStream.Dispose()}
-if($archiveData.schemaVersion -ne 1 -or $archiveData.release.owner -cne 'BladislabKhan' -or $archiveData.release.repository -cne 'codex-kit' -or [string]$archiveData.release.tag -notmatch '^profile-\d{8}$' -or $archiveData.release.asset -cne 'codex-kit-profile.zip'){throw 'Profile release provenance metadata is invalid.'}
+if($archiveData.schemaVersion -ne 1 -or $archiveData.release.owner -cne 'BladislabKhan' -or $archiveData.release.repository -cne 'codex-kit' -or [string]$archiveData.release.tag -cnotmatch '^profile-\d{8}(?:-v[1-9]\d*)?$' -or $archiveData.release.asset -cne 'codex-kit-profile.zip'){throw 'Profile release provenance metadata is invalid.'}
 if($Apply){Assert-ProfileTrustedRelease $archiveData.release $archiveHash}
 $stateRoot=Join-Path $ctx.StateRoot 'profile-restores'
 if($Apply -and (Test-Path -LiteralPath $stateRoot -PathType Container)){

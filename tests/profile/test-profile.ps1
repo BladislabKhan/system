@@ -84,7 +84,7 @@ if "%MOCK_GH_AUTH%"=="1" (
   echo authentication required 1>&2
   exit /b 1
 )
-echo {"tag_name":"profile-20261029","assets":[{"name":"codex-kit-profile.zip","digest":"sha256:%MOCK_GH_SHA256%"}]}
+echo {"tag_name":"%MOCK_GH_RELEASE_TAG%","assets":[{"name":"codex-kit-profile.zip","digest":"sha256:%MOCK_GH_SHA256%"}]}
 '@
     [IO.File]::WriteAllText($gh,$ghBody)
     $env:MOCK_CODEX_LOG = $LogPath
@@ -92,6 +92,7 @@ echo {"tag_name":"profile-20261029","assets":[{"name":"codex-kit-profile.zip","d
     $env:MOCK_CODEX_MISSING = '0'
     $env:MOCK_GH_AUTH = '0'
     $env:MOCK_GH_SHA256 = $script:archiveHash
+    $env:MOCK_GH_RELEASE_TAG = 'profile-20261029'
     $env:MOCK_KIT_AGENT = Join-Path $EnvSet.codex 'agents\project-analyst.toml'
     $env:MOCK_USER_SKILL = Join-Path $EnvSet.user '.agents\skills\probe-skill\SKILL.md'
 }
@@ -103,6 +104,32 @@ function Read-ProfileZipText([string]$Archive,[string]$EntryName) {
         $reader = New-Object IO.StreamReader($entry.Open(),[Text.Encoding]::UTF8)
         try { return $reader.ReadToEnd() } finally { $reader.Dispose() }
     } finally { $zip.Dispose() }
+}
+function New-MinimalReleaseTagArchive([string]$Path,[string]$Tag) {
+    $payload = [pscustomobject]@{
+        schemaVersion=1
+        release=[pscustomobject]@{ owner='BladislabKhan'; repository='codex-kit'; tag=$Tag; asset='codex-kit-profile.zip' }
+        skills=@(); plugins=@(); marketplaces=@(); preferences=@()
+    }
+    $payloadBytes = (New-Object Text.UTF8Encoding($false)).GetBytes(($payload | ConvertTo-Json -Depth 8))
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try { $payloadHash = [BitConverter]::ToString($sha.ComputeHash($payloadBytes)).Replace('-','').ToLowerInvariant() } finally { $sha.Dispose() }
+    $manifest = [pscustomobject]@{ schemaVersion=1; files=@([pscustomobject]@{path='profile/profile.json';length=[int64]$payloadBytes.Length;sha256=$payloadHash}) }
+    $manifestBytes = (New-Object Text.UTF8Encoding($false)).GetBytes(($manifest | ConvertTo-Json -Depth 8))
+    $stream = [IO.File]::Open($Path,[IO.FileMode]::CreateNew,[IO.FileAccess]::ReadWrite,[IO.FileShare]::None)
+    try {
+        $zip = New-Object IO.Compression.ZipArchive($stream,[IO.Compression.ZipArchiveMode]::Create,$false)
+        try {
+            foreach ($item in @(
+                [pscustomobject]@{name='profile/profile.json';bytes=$payloadBytes},
+                [pscustomobject]@{name='manifest.json';bytes=$manifestBytes}
+            )) {
+                $entry = $zip.CreateEntry($item.name,[IO.Compression.CompressionLevel]::Optimal)
+                $out = $entry.Open()
+                try { $out.Write($item.bytes,0,$item.bytes.Length) } finally { $out.Dispose() }
+            }
+        } finally { $zip.Dispose() }
+    } finally { $stream.Dispose() }
 }
 function Invoke-ProfileExpectedFailure([scriptblock]$Action,[string]$Needle,[string]$Forbidden) {
     $failed = $false
@@ -155,6 +182,20 @@ try {
     } finally { $zip.Dispose() }
     $profileJson = Read-ProfileZipText $archive 'profile/profile.json' | ConvertFrom-Json
     $script:archiveHash = (Get-FileHash $archive -Algorithm SHA256).Hash.ToLowerInvariant()
+    Assert-ProfileTest ($profileJson.release.tag -ceq 'profile-20261029') 'legacy profile-YYYYMMDD release tag is exported'
+    foreach ($badTag in @('profile-20261029-v0','profile-20261029-v','profile-20261029-v02','profile-20261029-v2-extra','PROFILE-20261029-v2')) {
+        $badTagArchive = Join-Path $sandbox ('bad-tag-' + [guid]::NewGuid().ToString('N') + '.zip')
+        Invoke-ProfileExpectedFailure { & $exportScript -OutputPath $badTagArchive -ReleaseTag $badTag -Apply } 'ReleaseTag must use' ''
+        Assert-ProfileTest (-not (Test-Path $badTagArchive)) "malformed export tag rejected: $badTag"
+    }
+    $malformedRestoreArchive = Join-Path $sandbox 'malformed-restore-tag.zip'
+    New-MinimalReleaseTagArchive $malformedRestoreArchive 'profile-20261029-v0'
+    Invoke-ProfileExpectedFailure { & $restoreScript -ArchivePath $malformedRestoreArchive } 'provenance metadata is invalid' ''
+    $versionedArchive = Join-Path $sandbox 'codex-kit-profile-v2.zip'
+    & $exportScript -OutputPath $versionedArchive -ReleaseTag 'profile-20261029-v2' -Apply
+    $versionedJson = Read-ProfileZipText $versionedArchive 'profile/profile.json' | ConvertFrom-Json
+    Assert-ProfileTest ($versionedJson.release.tag -ceq 'profile-20261029-v2') 'v2 profile release tag is exported'
+    $versionedHash = (Get-FileHash $versionedArchive -Algorithm SHA256).Hash.ToLowerInvariant()
     Assert-ProfileTest (@($profileJson.plugins).Count -eq 2) 'only enabled plugin IDs are included'
     Assert-ProfileTest (@($profileJson.marketplaces).Count -eq 2 -and @($profileJson.marketplaces | Where-Object { $_.name -eq 'custom' -and $_.type -eq 'git' }).Count -eq 1 -and @($profileJson.marketplaces | Where-Object { $_.name -eq 'openai-bundled' -and $_.type -eq 'builtin' }).Count -eq 1) 'only referenced marketplaces are included with built-ins marked'
     Assert-ProfileTest (@($profileJson.preferences | Where-Object { $_.section -eq 'features' -and $_.key -eq 'memories' }).Count -eq 1) 'allowlisted memory preference is included'
@@ -187,6 +228,20 @@ try {
     Invoke-ProfileExpectedFailure { & $restoreScript -ArchivePath $archive -Apply } 'AUTH REQUIRED' ''
     Assert-ProfileTest (-not (Test-Path (Join-Path $targetGitHubAuth.user '.agents\skills\clean-code\SKILL.md')) -and -not (Test-Path $env:MOCK_CODEX_LOG)) 'private release auth is required before restore writes'
     $env:MOCK_GH_AUTH = '0'
+
+    $targetVersioned = Set-ProfileTestEnv 'versioned-restore'
+    New-ProfileMockCodex $targetVersioned (Join-Path $targetVersioned.root 'codex-cli.log')
+    $env:MOCK_GH_SHA256 = $versionedHash
+    $env:MOCK_GH_RELEASE_TAG = 'profile-20261029-v2'
+    & $restoreScript -ArchivePath $versionedArchive
+    Assert-ProfileTest (-not (Test-Path (Join-Path $targetVersioned.user '.agents\skills\probe-skill\SKILL.md'))) 'v2 restore preview remains read-only'
+    & $restoreScript -ArchivePath $versionedArchive -Apply
+    $versionedStateFile = Get-ChildItem (Join-Path $targetVersioned.local 'CodexKit\profile-restores') -Filter state.json -File -Recurse | Select-Object -First 1
+    $versionedState = Get-Content -LiteralPath $versionedStateFile.FullName -Raw | ConvertFrom-Json
+    Assert-ProfileTest ($versionedState.status -eq 'complete' -and (Test-Path (Join-Path $targetVersioned.user '.agents\skills\probe-skill\SKILL.md'))) 'v2 release restores through trusted tag and digest checks'
+    & $restoreScript -RollbackId $versionedState.rollbackId -Apply
+    $env:MOCK_GH_RELEASE_TAG = 'profile-20261029'
+    $env:MOCK_GH_SHA256 = $script:archiveHash
 
     $target = Set-ProfileTestEnv 'restore-ok'
     New-ProfileMockCodex $target (Join-Path $target.root 'codex-cli.log')

@@ -10,6 +10,12 @@
 
 Smoke-triage трёх примеров: PASS. Простая правка идёт напрямую без ролей; wireframe — через QS и `prototyping`, без frontend/QA; многоэтапная UI/API-задача — QS first, frontend и QA по своим границам, API остаётся у родителя. Это симуляция по правилам Kit, не runtime-вызов Codex. Проверка поведения новой активной desktop-сессии остаётся PARTIAL.
 
+### Ожидание, проверка и закрытие субагентов в новой desktop-сессии
+
+Статус: `PARTIAL`.
+
+Правила Kit теперь требуют дождаться всех назначенных специалистов, передать QS diff и evidence, пройти bounded correction/retest при FAIL и завершить task-specific потоки после review, сохраняя TOML-роли. Требования синхронизированы в global router, QS TOML, шаблоне проекта и README. Фактическое выполнение нового цикла после открытия новой desktop-сессии ещё не проверено.
+
 ### Реальные события Codex для hooks
 
 Статус: `NOT TESTED`.
@@ -42,7 +48,7 @@ Preview, вход/возобновление, отсутствующий marketp
 
 Экспортёр проверяет читаемый текст встроенными эвристиками и удаляет чувствительные значения из URL-параметров. Gitleaks 8.30.1 исходников и финального ZIP: `PASS`, 0 findings; archive scan depth — 3. Бинарные ресурсы Skills включены и не могут быть гарантированно очищены текстовым сканером; их содержимое остаётся остаточным риском.
 
-Профильные PowerShell-тесты прошли: 50 assertions, включая archive allowlist/size guards, GitHub digest mismatch, запрос GH/Codex авторизации, missing source/resume, atomic writes, конфликты и rollback. Неизменённый исходный config.toml восстанавливается byte-for-byte; если файл редактировали после установки, удаляются только Kit-настройки и сохраняется остальной текст.
+Профильные PowerShell-тесты прошли: 65 assertions, включая archive allowlist/size guards, legacy и versioned release tags, malformed tag rejection, GitHub digest mismatch, запрос GH/Codex авторизации, missing source/resume, atomic writes, конфликты и rollback. Неизменённый исходный config.toml восстанавливается byte-for-byte; если файл редактировали после установки, удаляются только Kit-настройки и сохраняется остальной текст.
 
 ## Ограничения восстановления
 
