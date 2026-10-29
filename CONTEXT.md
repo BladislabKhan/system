@@ -20,7 +20,7 @@ Codex Kit packages the personal Codex workflow for Windows. The private GitHub r
 - The existing global `~/.codex/AGENTS.md` and `~/.codex/hooks.json` were preserved. The installer added one marked Kit block, retained existing hook registrations, and did not trust hooks.
 - Hook scripts passed direct isolated checks for complete and incomplete project context. Execution by real Codex SessionStart/Stop events remains NOT TESTED.
 - Local Codex Memories remain enabled in the existing `~/.codex/config.toml`; Kit did not change it.
-- An isolated clone of the private GitHub remote ran `update.ps1 -Apply` against the current revision and installed 16 managed entries. Pulling a later remote commit through the updater remains NOT TESTED.
+- An isolated clone of the private GitHub remote fast-forwarded from `559af3d` to `08afbf6` through `update.ps1 -Apply`, then reconciled 16 managed entries; the existing user AGENTS content and hooks.json remained intact.
 
 ## Migration principles
 
