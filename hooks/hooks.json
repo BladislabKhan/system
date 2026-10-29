@@ -1,0 +1,31 @@
+{
+  "description": "Безопасные напоминания и проверки контекста проекта.",
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume|clear|compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File .codex/hooks/session-start.ps1",
+            "statusMessage": "Загрузка контекста проекта",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File .codex/hooks/stop-check.ps1",
+            "statusMessage": "Проверка файлов контекста",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}
+
