@@ -3,6 +3,7 @@ param(
     [Parameter(Mandatory = $true)]
     [string]$ProjectPath,
     [switch]$IncludeDesign,
+    [string]$PreparedContentDirectory,
     [switch]$Apply
 )
 
@@ -26,17 +27,37 @@ $templateRoot = Join-Path $repoRoot 'templates\project'
 Assert-KitNoReparsePointPath $templateRoot
 $names = @('AGENTS.md','PROJECT.md','ARCHITECTURE.md','DECISIONS.md','TASKS.md')
 if ($IncludeDesign) { $names += 'DESIGN.md' }
+$preparedRoot = $null
+if (-not [string]::IsNullOrWhiteSpace($PreparedContentDirectory)) {
+    if (-not [System.IO.Path]::IsPathRooted($PreparedContentDirectory)) { throw 'PreparedContentDirectory must be an absolute path.' }
+    $preparedRoot = [System.IO.Path]::GetFullPath($PreparedContentDirectory)
+    if (-not (Test-Path -LiteralPath $preparedRoot -PathType Container)) { throw "Prepared content directory must exist: $preparedRoot" }
+    Assert-KitNoReparsePointPath $preparedRoot
+    if ([string]::IsNullOrWhiteSpace($env:LOCALAPPDATA)) { throw 'LOCALAPPDATA is not set; prepared content cannot be validated.' }
+    $stagingRoot = [System.IO.Path]::GetFullPath((Join-Path $env:LOCALAPPDATA 'CodexKit\staging'))
+    if (-not (Test-KitPathWithin $preparedRoot $stagingRoot)) { throw "Prepared content must be inside the Codex Kit staging directory: $stagingRoot" }
+    if ((Test-KitPathWithin $preparedRoot $targetRoot -AllowSame) -or (Test-KitPathWithin $targetRoot $preparedRoot -AllowSame)) {
+        throw 'Prepared content must be staged outside the project directory.'
+    }
+    if (@(Get-ChildItem -LiteralPath $preparedRoot -Directory -Force).Count -gt 0) { throw 'Prepared content directory must be flat and contain files only.' }
+    foreach ($file in Get-ChildItem -LiteralPath $preparedRoot -File -Force) {
+        Assert-KitNoReparsePointPath $file.FullName
+        if ($file.Name -notin $names) { throw "Unexpected prepared context filename: $($file.Name)" }
+        if ($file.Length -gt 1048576) { throw "Prepared context file exceeds 1 MiB: $($file.Name)" }
+    }
+}
 $actions = New-Object System.Collections.Generic.List[object]
 foreach ($name in $names) {
-    $source = Join-Path $templateRoot $name
     $target = Join-Path $targetRoot $name
-    Assert-KitNoReparsePointPath $source
     Assert-KitNoReparsePointPath $target
-    if (-not (Test-Path -LiteralPath $source -PathType Leaf)) { throw "Required project template is missing: $source" }
     if (Test-Path -LiteralPath $target) {
+        $source = Join-Path $templateRoot $name
         $actions.Add([pscustomobject]@{ state = 'EXISTS-SKIP'; source = $source; target = $target })
     }
     else {
+        $source = if ($null -ne $preparedRoot) { Join-Path $preparedRoot $name } else { Join-Path $templateRoot $name }
+        Assert-KitNoReparsePointPath $source
+        if (-not (Test-Path -LiteralPath $source -PathType Leaf)) { throw "Required context content is missing: $source" }
         $actions.Add([pscustomobject]@{ state = 'CREATE'; source = $source; target = $target; sha256 = (Get-FileHash -LiteralPath $source -Algorithm SHA256).Hash })
     }
 }

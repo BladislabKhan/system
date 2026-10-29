@@ -9,7 +9,7 @@ This map preserves the responsibilities of the imported `context/AGENTS.md` befo
 - UX, prototype levels, handoff, responsive and accessibility checks: `.agents/skills/prototyping/SKILL.md`, plus the relevant UI/accessibility skills and role profiles.
 - Approved-design implementation and `$ponytail`: `templates/project/AGENTS.md` routes to the available frontend/design skills and preserves the minimum-complete-diff rule.
 - SEO/metadata routes: `templates/project/AGENTS.md` retains the route to `seo` and `fixing-metadata`; apply them only when available and relevant.
-- Git, project isolation, delegation limits, and reporting: `templates/project/AGENTS.md` and `core/global-agents-block.md`.
-- The one-time setup procedure: `.agents/skills/init-project/SKILL.md` wraps the unchanged source checklist in `references/START_PROJECT.md` and delegates file creation to `scripts/init-project.ps1`.
+- Git, project isolation, Quality Supervisor first-pass triage, conditional specialist selection, and reporting: `templates/project/AGENTS.md` and `core/global-agents-block.md`.
+- First-project onboarding: `.agents/skills/init-project/SKILL.md` and `references/START_PROJECT.md` guide evidence-based drafts; `scripts/init-project.ps1` previews and creates only missing targets from prepared content.
 
 No project-specific facts are added to the reusable templates.

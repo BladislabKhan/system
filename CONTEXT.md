@@ -22,6 +22,16 @@ Codex Kit packages the personal Codex workflow for Windows. The private GitHub r
 - Local Codex Memories remain enabled in the existing `~/.codex/config.toml`; Kit did not change it.
 - An isolated clone of the private GitHub remote fast-forwarded from `559af3d` to `08afbf6` through `update.ps1 -Apply`, then reconciled 16 managed entries; the existing user AGENTS content and hooks.json remained intact.
 
+## Current task implementation
+
+- Substantive task routing requires Quality Supervisor triage first; simple one-step work stays in the parent session. The supervisor selects only relevant Skills and specialist roles. The wireframe route uses prototyping; frontend and QA roles are conditional.
+- init-project automatically onboards projects missing core context: inspect available evidence, prepare drafts, mark gaps UNKNOWN, create only missing files, and preserve existing files. Isolated Windows PowerShell tests cover preview/apply/repeat, interface DESIGN.md, existing-file preservation, and incomplete-draft rejection. Model-generated end-to-end onboarding remains PARTIAL.
+- scripts/export-profile.ps1 and scripts/restore-profile.ps1 package a portable ZIP with the Kit, Skills that contain SKILL.md, five Kit agents, enabled plugin IDs, GitHub marketplace sources, and allowlisted preferences. Credentials, raw config.toml, memories, history, hook registrations, user agents, and machine-specific paths are excluded.
+- The archive manifest hashes every member and enforces path, entry-count, and size limits. Restore runs from the private Git clone; Apply checks the ZIP against the exact GitHub Release asset digest before extraction or writes, then compares packaged Kit files with the clone. There is no offline signature; trust rests on the private GitHub account and release metadata.
+- Profile restore tests pass 50 assertions using isolated temporary profiles and mock CLIs, covering preview, allowlists, digest mismatch, auth requests, missing marketplace, resume, conflicts, atomic writes, idempotency, byte-exact config rollback, and rollback conflict handling. Real GitHub release digest verification and live plugin restoration remain NOT TESTED until the final asset is published; plugin payloads require internet and may require sign-in.
+- Current NOT_DONE.md records hooks runtime as NOT TESTED, new desktop-session discovery as PARTIAL, model onboarding as PARTIAL, live plugin installation as NOT TESTED, and archive trust/secrets review as PARTIAL.
+- Profnavigator was not changed.
+
 ## Migration principles
 
 - Preserve imported source and decisions; the Git baseline and external SHA-256 backup remain recovery points.

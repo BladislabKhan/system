@@ -1,15 +1,16 @@
 ---
 name: init-project
-description: Prepare a new or uninitialized project with Codex context templates. Use only when the user explicitly requests project initialization or invokes $init-project.
+description: Onboard a new or uninitialized project when the user asks for substantive work and core context is missing; inspect the repository and create only missing evidence-based context. Also use when the user explicitly invokes $init-project.
 ---
 
-# Initialize a project
+# First-project onboarding
 
-Use this workflow only for first-time setup or an explicit request. Do not rerun it for ordinary project work.
+Run automatically on the first substantive task in an existing project when one or more core context files are missing. Do not rerun when the context exists or for a simple one-step request.
 
-1. Resolve the intended project root and inspect existing files before writing. Read `references/START_PROJECT.md` as guidance; it is a checklist, not an executable script.
-2. Identify whether the project has an interface. Include `DESIGN.md` only when requested or clearly relevant.
-3. Run `& "$env:USERPROFILE\codex-kit\scripts\init-project.ps1" -ProjectPath <path>` without `-Apply` first and show its preview. Add `-IncludeDesign` when appropriate.
-4. Apply only after the user's initialization request authorizes creating missing files. The script must leave existing files untouched and report conflicts.
-5. Inspect the new project and fill context only from the user's requirements and verified repository evidence. Do not invent project facts or run install, build, tests, servers, or deployment unless requested.
-6. Report created files, preserved conflicts, checks, `UNKNOWN`/`NOT TESTED`, and the next step.
+1. Resolve the intended project root. Read its applicable `AGENTS.md`, existing context, README, manifests, and source structure. Use `references/START_PROJECT.md` as guidance, not as an executable script.
+2. Determine which core context files are absent. Include `DESIGN.md` only for a project with user-facing interface/design work. Never replace, rewrite, or normalize an existing file during onboarding.
+3. Inspect repository evidence before drafting. Record only verified project facts; use `UNKNOWN` for missing evidence. Do not infer facts from a project name or another project.
+4. Prepare complete content for only the missing files in a unique directory under `$env:LOCALAPPDATA\CodexKit\staging`, outside the project. Run `init-project.ps1` without `-Apply` to preview the exact targets, then apply its create-only operation with `-PreparedContentDirectory`.
+5. If an existing target appears before creation, leave it untouched and report `EXISTS-SKIP`. If prepared content is incomplete, the script detects a conflict, or safe paths cannot be verified, stop without overwriting and report the issue.
+6. Do not run project installs, builds, tests, servers, or deployment during onboarding unless the user's task requires them.
+7. Report created files, preserved files, source evidence, `UNKNOWN`/`NOT TESTED`, and the next task step. Clean up only the temporary draft directory created for this run.

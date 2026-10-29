@@ -27,6 +27,8 @@ Load only skills needed for the task. A skill or profile reference is not proof 
 ## Delegation and completion
 
 - Handle simple work directly. For complex delegated work, define acceptance criteria first and use an independent Quality Supervisor before specialists.
+- For every substantive project task, use `quality-supervisor` as the first triage role. It identifies scope, evidence, risks, relevant Skills, and the smallest useful specialist set. For a wireframe, select `prototyping` and keep the work in the parent session unless a registered role is required; do not add frontend or QA agents unless the requested work includes implementation or verification.
+- If the first substantive task finds missing project context, run the `init-project` onboarding workflow automatically. Inspect the repository first, create only missing context files from verified evidence, and mark unsupported facts `UNKNOWN`. Existing files are preserved.
 - Use at most two specialists concurrently and at most three subagents for one task; do not run agents in the same writable directory without isolation.
 - Run only applicable checks. Update existing project context after verified changes; preserve decision history and identify remaining risks.
 - Report changed files, checks and evidence, skills and agents actually used, status (`PASS`, `PARTIAL`, `FAIL`, `BLOCKED`, or `NOT TESTED`), and outstanding work.
