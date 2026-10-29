@@ -30,9 +30,9 @@ Codex Kit packages the personal Codex workflow for Windows. The private GitHub r
 - The archive manifest hashes every member and enforces path, entry-count, and size limits. Restore runs from the private Git clone; Apply checks the ZIP against the exact GitHub Release asset digest before extraction or writes, then compares packaged Kit files with the clone. There is no offline signature; trust rests on the private GitHub account and release metadata.
 - Profile restore tests pass 65 assertions using isolated temporary profiles and mock CLIs, covering preview, allowlists, legacy and versioned release tags, digest mismatch, auth requests, missing marketplace, resume, conflicts, atomic writes, idempotency, byte-exact config rollback, and rollback conflict handling.
 - The exporter and restore accept legacy `profile-YYYYMMDD` tags and versioned `profile-YYYYMMDD-vN` tags; malformed version suffixes are rejected. The exporter keeps the date-only default, so a same-day follow-up release must pass the next `-vN` explicitly.
-- Published archive profile-20261029 passed the real GitHub asset digest comparison and isolated Apply/rollback: 2,775 profile files restored, Kit installed/rolled back, and 5 marketplace plus 21 plugin commands routed through a mock Codex CLI. Real plugins were not installed.
-- Gitleaks 8.30.1 scanned source and the ZIP through archive depth 3: PASS, 0 findings. Binary payloads remain outside text-secret guarantees.
-- Current NOT_DONE.md records routing and desktop-session discovery as PARTIAL, hooks runtime as NOT TESTED, model onboarding as PARTIAL, live plugin installation as NOT TESTED, and offline archive authenticity as unavailable.
+- Published archive `profile-20261029-v2` points to commit `edc8584`; its canonical asset digest matches the local ZIP. Isolated real-digest Apply/rollback restored and removed 2,775 profile files; 5 marketplace and 21 plugin commands went through a mock Codex CLI. The legacy `profile-20261029` release remains unchanged; real plugins were not installed.
+- Gitleaks 8.30.1 scanned current source and the v2 ZIP through archive depth 3: PASS, 0 findings. Binary payloads remain outside text-secret guarantees.
+- Current NOT_DONE.md records task routing and agent lifecycle in a new desktop session as PARTIAL, hooks runtime as NOT TESTED, model onboarding as PARTIAL, live plugin installation as NOT TESTED, and offline archive authenticity as unavailable.
 - Profnavigator was not changed.
 
 ## Migration principles
