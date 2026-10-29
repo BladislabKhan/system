@@ -26,7 +26,7 @@ Smoke-triage трёх примеров: PASS. Простая правка идё
 
 Статус: `PARTIAL`.
 
-Изолированный `codex debug prompt-input` подтвердил Skills и пять TOML-агентов в CLI prompt input. Обнаружение после перезапуска или в новой активной desktop-сессии не проверено.
+Изолированная конфигурация ранее обнаружила семь Skills и пять TOML-агентов. Текущий `update.ps1 -Apply` установил пять Kit TOML-файлов, и их SHA-256 совпадают с источниками. После обновления `codex debug prompt-input` показывает новый routing/lifecycle block и Skill references, но не перечисляет agent roster. Обнаружение ролей после перезапуска или в новой desktop-сессии остаётся `PARTIAL`.
 
 ### Автоматический onboarding реального проекта
 
