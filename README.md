@@ -42,7 +42,7 @@ Export the current user-managed Skills, five Kit agents, enabled plugins, and po
 .\scripts\export-profile.ps1 -OutputPath "$env:LOCALAPPDATA\CodexKit\archives\codex-kit-profile.zip" -ReleaseTag 'profile-20261029' -Apply
 ```
 
-For each release, export with that release's tag, then upload the asset as `codex-kit-profile.zip`. Publish the link and verified SHA-256 in the Obsidian pointer note only after the release asset exists.
+For each release, export with that release's tag, then upload the asset as `codex-kit-profile.zip`. Current private asset: [profile-20261029 ZIP](https://github.com/BladislabKhan/codex-kit/releases/download/profile-20261029/codex-kit-profile.zip). The Obsidian pointer note records its verified SHA-256.
 
 After reinstalling Windows, install Git, Codex CLI, and GitHub CLI. Sign in with access to the private repository, clone the Kit, and check out the Git tag matching the profile release. Run the restore script from that clone. Preview does not change the profile; Apply checks the archive SHA-256 against the exact GitHub Release asset before extraction or writes, then confirms every packaged Kit file matches the trusted clone. Plugins are installed from their configured marketplaces; if Codex asks for authentication, sign in and rerun restore.
 
