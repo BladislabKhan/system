@@ -6,28 +6,26 @@ Last reviewed: 2026-10-29
 
 ## Purpose
 
-Codex Kit packages the existing personal Codex workflow for Windows. The private GitHub repository is the canonical source. Obsidian holds one pointer note. Project facts and decisions remain inside each project.
+Codex Kit packages the personal Codex workflow for Windows. The private GitHub repository is the canonical source. Obsidian keeps one pointer note. Verified project facts remain with each project.
 
 ## Verified state
 
-- Private remote: `https://github.com/BladislabKhan/codex-kit`; baseline commit `1e61728` contains the 35 original files before restructuring.
+- Private remote: `https://github.com/BladislabKhan/codex-kit`; original baseline commit `1e61728`; packaged implementation commit `559af3d`.
 - Local clone: `C:\Users\zxcursad\codex-kit`.
-- Original source backup: `%LOCALAPPDATA%\CodexKit\backups\20261029-171836`; all 35 file hashes matched the source. A second install backup is `%LOCALAPPDATA%\CodexKit\backups\20261029-173501850`.
-- Six original routine Skills are preserved under `.agents/skills`; the `init-project` Skill adds a guarded one-time initializer. All seven are installed under `~/.agents/skills` and source hashes match.
-- Sixteen original Markdown role profiles remain under `agents/profiles`; five TOML pilot agents are installed under `~/.codex/agents` and parse successfully.
-- Reusable context templates are under `templates/project`. `init-project.ps1` was exercised on isolated temporary projects, including existing-file conflict, repeat-run, and interface-template cases.
-- The existing global `~/.codex/AGENTS.md` was preserved with one marked Kit block. Existing `~/.codex/hooks.json` registrations were retained; the installer does not add registrations or trust hooks.
-- Hook scripts passed isolated full/incomplete-context checks. Real Codex SessionStart/Stop event execution remains NOT TESTED.
-- Local Codex Memories remain enabled in the existing `~/.codex/config.toml`; Kit does not change that configuration.
-
-## Installation and validation state
-
-The installer completed and its managed file hashes match the repository. Preview mode made no changes. Install, update, rollback, and project initialization scripts passed isolated Windows PowerShell checks. The remote update path and Codex's discovery in a fresh live session remain NOT TESTED until separately verified.
+- Obsidian `Настройки` now contains only `CODEX.md`. The external backup at `%LOCALAPPDATA%\CodexKit\backups\20261029-171836\Настройки` contains all 35 original files; every SHA-256 matches its manifest. Installer backups are stored alongside it outside the vault.
+- Six original routine Skills plus `init-project` are installed under `~/.agents/skills`. Isolated `codex debug prompt-input` discovered all seven Skills and five TOML agents.
+- Sixteen original Markdown role profiles remain in `agents/profiles`; five pilot TOML agents are installed under `~/.codex/agents` and parse successfully.
+- Project templates live in `templates/project`. Isolated Windows PowerShell tests covered regular and interface setup, existing-file preservation, repeat runs, and reparse-point rejection.
+- Install, update, rollback, and initialization scripts passed isolated Windows PowerShell 5.1 checks. Origin validation requires the exact private HTTPS repository; removed sources and reparse-point paths stop before writes.
+- The existing global `~/.codex/AGENTS.md` and `~/.codex/hooks.json` were preserved. The installer added one marked Kit block, retained existing hook registrations, and did not trust hooks.
+- Hook scripts passed direct isolated checks for complete and incomplete project context. Execution by real Codex SessionStart/Stop events remains NOT TESTED.
+- Local Codex Memories remain enabled in the existing `~/.codex/config.toml`; Kit did not change it.
+- An isolated clone of the private GitHub remote ran `update.ps1 -Apply` against the current revision and installed 16 managed entries. Pulling a later remote commit through the updater remains NOT TESTED.
 
 ## Migration principles
 
-- Preserve imported source and decisions; Git baseline and the external backup remain rollback points.
+- Preserve imported source and decisions; the Git baseline and external SHA-256 backup remain recovery points.
 - Never put project-specific facts or memory files in global templates.
-- Preview before writing; stop on conflicting user edits.
+- Preview before writing; stop on conflicting user edits, removed sources, or reparse-point paths.
 - Keep existing hooks registrations unchanged and never auto-trust hooks.
 - TOML role instructions inherit the parent session's permissions; they are not a sandbox.
