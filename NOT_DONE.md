@@ -13,8 +13,17 @@ Reviewed: 2026-10-30. Keep this file while the following checks remain open.
 - Fresh-machine Pixel Twin dependency downloads/installation and optional browser
   capture dependencies. Preview and rejection before writes have regression tests.
 - Every action in every packaged Skill/plugin and permissions of external services.
+- Model behavior in a new session using the revised file-operation instructions.
+  Instruction regression checks do not prove that an external tool will allow an action.
 
 ## Explicit boundaries
+
+- File tools are authorized by task scope, without a mandatory VS Code dependency.
+  Kit instructions cannot remove a tool policy denial; refusal-free execution is not
+  a supported guarantee. Do not work around a denied operation with another mechanism.
+- This release does not update project-local instructions, installed profiles or
+  external notes. An existing editor-only rule stays active in its own copy until an
+  authorized update; a note linking a removed release may need its link updated.
 
 - Portable personal rules now live in core/personal-agents.md and are installed with
   routing. Future changes to other global text are not silently exported: review and
@@ -32,4 +41,4 @@ Reviewed: 2026-10-30. Keep this file while the following checks remain open.
 
 Audit fixes are tracked in docs/audit-resolution.md. Keep PASS for observed checks,
 FAIL for reproduced defects and PARTIAL/NOT TESTED for remaining behavior. The release
-title “Финал” does not override these limits.
+title “Финал 00” does not override these limits.

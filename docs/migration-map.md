@@ -24,3 +24,12 @@ No project-specific facts are added to the reusable templates.
   core/personal-agents.md and compose the managed block at installation.
 - START_PROJECT now points to the init-project Skill reference; resolve its command
   from a trusted clone instead of assuming it is on PATH.
+
+## File operations in Финал 00
+
+- core/personal-agents.md carries the portable file-tool, existing-authorization,
+  scoped-cleanup and policy-denial contract. Routing and project guidance retain it.
+- Relevant Skills and workflow/frontend role pairs follow that contract; original
+  imported profiles remain recoverable from the baseline Git history.
+- Updating the canonical repository does not rewrite project-local Kit copies,
+  installed instructions, external notes or platform permissions.

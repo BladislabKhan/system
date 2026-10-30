@@ -9,6 +9,14 @@
 - Read-only inspection and audit never authorize onboarding writes, installation, hook execution, or implementation. Report missing context instead of creating it in these modes.
 - Before work check the branch, `git status` and `git diff`. Before an authorized commit inspect the staged diff and exclude unrelated changes. Do not use force push or destructive Git commands without explicit authorization. Keep secrets, `.env`, caches, logs and user data out of commits. Do not add `dist/` to `.gitignore` before checking the deployment workflow.
 
+## File tools and authorization
+
+- Use available supported file tools, including `apply_patch` and direct filesystem writes. VS Code and desktop UI are optional unless explicitly required by the user. A technical editor timeout permits another supported file tool for the same authorized edit, provided no policy denial applies.
+- Reuse permission already given for the current task. Routine edits and cleanup of verified disposable outputs within that scope need no repeated confirmation. Ask only about missing authority, ambiguous targets, unclear retention requirements, deletion of unique data not already explicitly authorized or materially changed scope.
+- Before move/delete, verify exact absolute paths and containment, symlinks/junctions, consumers and user changes. Do not infer disposability from a cache/build/dist name. On Windows prefer PowerShell `-LiteralPath`, keep the operation in one shell, and verify recursive targets; never broaden cleanup to the workspace root or user profile.
+- A `blocked by policy` or automatic approval rejection stops that operation. Do not retry it through another tool, shell, encoding, credential or profile to evade the denial. Report the operation and actual reason, or UNKNOWN if none was supplied. Continue independent authorized work; do not mark the entire task BLOCKED because an optional step is denied.
+- Kit instructions cannot override tool policy. Do not disable safeguards or promise refusal-free execution. Keep failed, blocked and untested steps distinct from PASS.
+
 ## Select a workflow
 
 - Code quality or safe local refactoring: `clean-code`.

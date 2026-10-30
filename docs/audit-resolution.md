@@ -17,7 +17,7 @@ reviewed corrections apply to archive copies.
 Cloudflare uses a reviewed local marketplace pointing to the public OpenAI plugin
 source. It is not treated as built-in. Account authentication remains with the user.
 
-## Fresh validation
+## Original profile validation (profile-20261030-v1)
 
 - Windows PowerShell 5.1 profile regression: 86 assertions PASS, with isolated fixtures
   and mocked Codex/GitHub commands.
@@ -30,6 +30,25 @@ source. It is not treated as built-in. Account authentication remains with the u
 
 The release process verifies every archive member, live plugin inventory and the GitHub
 asset digest before deleting previous releases. Git history and tags are retained.
+
+## File-operation follow-up (profile-20261030-v2, Финал 00)
+
+- Supported file tools can edit code/configuration within the authorized task. VS Code
+  is optional; a technical editor timeout does not itself block file editing.
+- Reuse existing authorization, including explicitly requested commit/publication and
+  superseded-release removal. Scoped cleanup still verifies absolute paths, links,
+  consumers and user data; a cache/build/dist name alone does not authorize deletion.
+- Distinguish automatic policy rejection from technical failure. A denied operation
+  must not be retried through another tool, shell, encoding, credential or profile to
+  evade the denial. Continue independent work and report the reason actually supplied.
+- Align root/core/template guidance, clean-code/finish-task and workflow/frontend role
+  pairs. The portable contract is checked by tests/test-portability.ps1.
+- Canonical Kit did not contain an editor-only rule. Such a rule in a project-local
+  copy is outside this repository-only change and is not silently overwritten.
+
+Fresh test results, independent QS verdict and final archive/download digests are
+recorded in this release's notes. No platform-permission change or live policy-denial
+reproduction is claimed. Publishing does not update external notes or installed copies.
 
 ## Limits
 

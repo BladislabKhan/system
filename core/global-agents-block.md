@@ -1,6 +1,7 @@
 ## Codex Kit routing
 
 - Identify the active project root and use that project's `AGENTS.md` and context; never mix facts across projects.
+- Follow the global file-operation contract: supported file tools are sufficient for authorized edits, VS Code is optional, and existing task authorization must not be requested again. Distinguish technical tool failure from policy denial; never route a denied operation through another mechanism.
 - Resolve the requested mode first: read-only inspection/audit, context preparation, implementation, or profile installation. Inspection never authorizes context writes, setup, hooks, installs, or implementation. Install or restore the profile only when the user requests it; do not infer installation from a repository link.
 - For a substantive project task, have `quality-supervisor` triage first and remain the quality gate through final review. Confirm the goal, project boundaries, acceptance evidence, relevant Skills, and only the specialist roles needed. Keep simple one-step work in the parent session; never activate every agent or Skill.
 - For authorized implementation or context preparation with missing core context, run `init-project`: inspect existing sources, prepare evidence-based drafts, and create only missing files. In read-only work report missing context without creating it. Preserve existing files and mark gaps `UNKNOWN`.

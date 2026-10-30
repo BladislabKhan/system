@@ -1,7 +1,7 @@
 # Codex Kit
 
 Personal Windows Codex configuration. This private repository is the source of truth;
-project facts stay with each project. Current release: **[Финал](https://github.com/BladislabKhan/codex-kit/releases/tag/profile-20261030-v1)**.
+project facts stay with each project. Current release: **[Финал 00](https://github.com/BladislabKhan/codex-kit/releases/tag/profile-20261030-v2)**.
 
 ## What it restores
 
@@ -32,6 +32,24 @@ task subagents total including QS. Keep facts and next steps in PROJECT, ARCHITE
 DECISIONS, TASKS and relevant DESIGN; read them on subsequent tasks. Roles are instructions,
 not extra permissions or a permanent background service.
 
+## File tools and tool policy
+
+Authorized code/configuration edits can use supported file tools such as apply_patch
+or direct filesystem writes; VS Code and desktop capture are optional. Existing task
+authorization covers routine edits and verified disposable-output cleanup in that
+scope. Check exact paths, links, consumers and user data before moving or deleting.
+Do not ask for the same permission again merely because the editing tool changes.
+
+A technical UI timeout and a policy denial are different. A timeout permits an
+available supported file tool for an otherwise authorized edit. A policy denial stops
+that operation: do not evade it through another tool, shell, encoding or profile.
+Report the actual reason, or UNKNOWN, and continue independent permitted work. The Kit
+does not change platform permissions and cannot guarantee refusal-free execution.
+
+Publishing or downloading this release does not update installed instructions or
+project-local Kit copies. Existing local editor-only rules require a separately
+authorized update of that copy. No project files or external notes are migrated here.
+
 ## Restore after reinstalling Windows
 
 Prerequisites: Git, GitHub CLI, a supported Codex CLI and private repository access.
@@ -42,9 +60,9 @@ release tag, never from inside the ZIP.
 gh auth login
 gh repo clone BladislabKhan/codex-kit "$env:LOCALAPPDATA\CodexKit\codex-kit"
 Set-Location "$env:LOCALAPPDATA\CodexKit\codex-kit"
-git checkout profile-20261030-v1
+git checkout profile-20261030-v2
 New-Item -ItemType Directory -Force -Path "$env:LOCALAPPDATA\CodexKit\archives" | Out-Null
-gh release download profile-20261030-v1 --repo BladislabKhan/codex-kit --pattern codex-kit-profile.zip --dir "$env:LOCALAPPDATA\CodexKit\archives"
+gh release download profile-20261030-v2 --repo BladislabKhan/codex-kit --pattern codex-kit-profile.zip --dir "$env:LOCALAPPDATA\CodexKit\archives"
 .\scripts\restore-profile.ps1 -ArchivePath "$env:LOCALAPPDATA\CodexKit\archives\codex-kit-profile.zip"
 .\scripts\restore-profile.ps1 -ArchivePath "$env:LOCALAPPDATA\CodexKit\archives\codex-kit-profile.zip" -Apply
 ```
@@ -96,7 +114,7 @@ different target profile or edited files cause a conflict.
 ## Export and project setup
 
 ```powershell
-.\scripts\export-profile.ps1 -OutputPath "$env:LOCALAPPDATA\CodexKit\archives\new-profile.zip" -ReleaseTag 'profile-20261030-v1'
+.\scripts\export-profile.ps1 -OutputPath "$env:LOCALAPPDATA\CodexKit\archives\new-profile.zip" -ReleaseTag 'profile-20261030-v2'
 # Add -Apply only to create ZIP; export does not install the profile.
 .\scripts\init-project.ps1 -ProjectPath 'C:\path\to\project'
 .\scripts\init-project.ps1 -ProjectPath 'C:\path\to\project' -PreparedContentDirectory "$env:LOCALAPPDATA\CodexKit\staging\unique-drafts" -Apply
@@ -129,6 +147,6 @@ by text scanning. GitHub digest is account/release trust, not an offline signatu
 Complete means verified restore conditions, not that every plugin action, hook or
 Skill workflow has been exercised.
 
-Previous GitHub releases are superseded by Финал and removed only after its asset is
+Previous GitHub releases are superseded by Финал 00 and removed only after its asset is
 verified. Git history/tags remain. An old local ZIP loses its online digest authority
 when its release is removed; use the current verified release for restoration.
