@@ -1,5 +1,9 @@
 ## Codex Kit routing
 
+- Cloning is source acquisition, not installation consent or automatic onboarding. Use relevant already installed Skills/plugins directly; downloads, installs and updates require an explicit request covering those actions. Do not run profile restore or bootstrap merely because this Kit was cloned.
+- If the request explicitly combines cloning with project implementation or context preparation, complete that additional authorized work; clone-only limits do not cancel it. Installation still requires its own explicit authorization.
+- Before claiming completion, verify each requested outcome against the final files or runtime, including destinations, removed paths and affected links. Fix and recheck omissions within scope; plans, exit codes and agent reports alone are not completion evidence. Report unverified required outcomes as PARTIAL/BLOCKED/NOT TESTED, never overall PASS.
+
 - Identify the active project root and use that project's `AGENTS.md` and context; never mix facts across projects.
 - Follow the global file-operation contract: supported file tools are sufficient for authorized edits, VS Code is optional, and existing task authorization must not be requested again. Distinguish technical tool failure from policy denial; never route a denied operation through another mechanism.
 - Resolve the requested mode first: read-only inspection/audit, context preparation, implementation, or profile installation. Inspection never authorizes context writes, setup, hooks, installs, or implementation. Install or restore the profile only when the user requests it; do not infer installation from a repository link.

@@ -52,6 +52,12 @@ reproduction is claimed. Publishing does not update external notes or installed 
 
 ## Limits
 
+Финал 01 (profile-20261030-v3) makes clone-only acquisition explicit: no automatic
+onboarding, profile downloads or installation; relevant installed tools can be used.
+Root, global, project and workflow instructions require final-state evidence for
+each requested outcome, correction/retest and honest partial/unverified status.
+Fresh validation and archive provenance are recorded in the release notes.
+
 Mock tests establish control flow and file protection, not actual marketplace/account
 behavior. Dependency installation and browser capture are not performed. Hooks are not
 registered or trusted; separate MCP connections require their own supported setup.

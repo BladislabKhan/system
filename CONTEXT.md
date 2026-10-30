@@ -2,6 +2,11 @@
 
 Reviewed: 2026-10-30. Platform: Windows PowerShell 5.1-compatible scripts.
 
+Финал 01 distinguishes clone-only source acquisition from installation/onboarding.
+Installed Skills/plugins may be used directly within task scope; downloading,
+installing or updating them requires an explicit request. Completion requires
+requirement-to-evidence coverage and verification of final paths/files/runtime.
+
 Private source: https://github.com/BladislabKhan/codex-kit.
 Local clone: C:\Users\zxcursad\codex-kit. Project facts stay in each project.
 The original 35-file import remains in baseline 1e61728; its historical backup is
@@ -26,7 +31,7 @@ failures allow an otherwise permitted tool; policy denials must not be bypassed.
 Core rules, project templates, relevant Skills and workflow/frontend role pairs agree.
 No permission settings, installation scripts or platform safeguards are weakened.
 
-Release: profile-20261030-v2, title Финал 00. SHA-256 is recorded in GitHub asset metadata
+Release: profile-20261030-v3, title Финал 01. SHA-256 is recorded in GitHub asset metadata
 and release notes, outside the self-referential source archive.
 Verification evidence is recorded in docs/audit-resolution.md. Tests use temporary
 fixtures and mock CLIs. Real marketplace installation, fresh Windows restoration,

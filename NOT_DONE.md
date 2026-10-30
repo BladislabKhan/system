@@ -4,6 +4,9 @@ Reviewed: 2026-10-30. Keep this file while the following checks remain open.
 
 ## NOT TESTED in this release
 
+- Enforcement of clone-only and truthful-completion instructions by every future
+  model/session. Static contract checks cannot guarantee flawless first-attempt behavior.
+
 - Installing all plugins through real marketplaces on a fresh Windows account.
   Tests use mock CLIs; source inventory is read from the real CLI.
 - Real Codex SessionStart/Stop events and a complete new-desktop-session lifecycle
@@ -41,4 +44,4 @@ Reviewed: 2026-10-30. Keep this file while the following checks remain open.
 
 Audit fixes are tracked in docs/audit-resolution.md. Keep PASS for observed checks,
 FAIL for reproduced defects and PARTIAL/NOT TESTED for remaining behavior. The release
-title “Финал 00” does not override these limits.
+title “Финал 01” does not override these limits.

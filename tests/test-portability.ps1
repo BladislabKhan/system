@@ -18,6 +18,11 @@ foreach ($instruction in @($block, $rules)) {
     if ($instruction -notmatch '(?is)(do not bypass|do not retry).{0,200}(tools?|shell)') { throw 'Policy-denial protection is missing.' }
 }
 $temp = Join-Path ([IO.Path]::GetTempPath()) ('codex-kit-portability-' + [guid]::NewGuid().ToString('N'))
+foreach ($instruction in @($rootRules, $block, $rules)) {
+    foreach ($required in @('not installation consent','already installed and available','explicit user request','requirement-to-evidence','confirm absence after deletion','do not call the whole task done')) {
+        if ($instruction -notmatch [regex]::Escape($required)) { throw "Missing clone/completion contract: $required" }
+    }
+}
 try {
     New-Item -ItemType Directory -Path (Join-Path $temp 'scripts') -Force | Out-Null
     Copy-Item -LiteralPath (Join-Path $repo 'profile-overrides\skills\user-agents\pixel-twin-lab\bootstrap.ps1') -Destination $temp

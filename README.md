@@ -1,9 +1,20 @@
 # Codex Kit
 
 Personal Windows Codex configuration. This private repository is the source of truth;
-project facts stay with each project. Current release: **[Финал 00](https://github.com/BladislabKhan/codex-kit/releases/tag/profile-20261030-v2)**.
+project facts stay with each project. Current release: **[Финал 01](https://github.com/BladislabKhan/codex-kit/releases/tag/profile-20261030-v3)**.
 
 ## What it restores
+
+For a clone-only request, acquire and verify the source and stop there. Cloning is not
+permission to install plugins/Skills, restore a profile or initialize project context.
+Use relevant installed capabilities directly. Downloads, installations and updates
+require an explicit request; the restoration procedures below are opt-in only.
+If cloning is explicitly combined with implementation or context preparation, complete
+that requested work too; this does not implicitly authorize installation.
+
+Completion means verified requested outcomes: reread written files, check moved/deleted
+paths and affected links, and test the applicable behavior. Correct omissions before
+reporting success. A plan, command exit code or agent report alone is insufficient.
 
 - Seven Kit Skills, five pilot TOML roles and the 16 original Markdown role references.
 - Portable personal rules (browser isolation, autonomy, verification and Chisle) plus
@@ -60,9 +71,9 @@ release tag, never from inside the ZIP.
 gh auth login
 gh repo clone BladislabKhan/codex-kit "$env:LOCALAPPDATA\CodexKit\codex-kit"
 Set-Location "$env:LOCALAPPDATA\CodexKit\codex-kit"
-git checkout profile-20261030-v2
+git checkout profile-20261030-v3
 New-Item -ItemType Directory -Force -Path "$env:LOCALAPPDATA\CodexKit\archives" | Out-Null
-gh release download profile-20261030-v2 --repo BladislabKhan/codex-kit --pattern codex-kit-profile.zip --dir "$env:LOCALAPPDATA\CodexKit\archives"
+gh release download profile-20261030-v3 --repo BladislabKhan/codex-kit --pattern codex-kit-profile.zip --dir "$env:LOCALAPPDATA\CodexKit\archives"
 .\scripts\restore-profile.ps1 -ArchivePath "$env:LOCALAPPDATA\CodexKit\archives\codex-kit-profile.zip"
 .\scripts\restore-profile.ps1 -ArchivePath "$env:LOCALAPPDATA\CodexKit\archives\codex-kit-profile.zip" -Apply
 ```
@@ -114,7 +125,7 @@ different target profile or edited files cause a conflict.
 ## Export and project setup
 
 ```powershell
-.\scripts\export-profile.ps1 -OutputPath "$env:LOCALAPPDATA\CodexKit\archives\new-profile.zip" -ReleaseTag 'profile-20261030-v2'
+.\scripts\export-profile.ps1 -OutputPath "$env:LOCALAPPDATA\CodexKit\archives\new-profile.zip" -ReleaseTag 'profile-20261030-v3'
 # Add -Apply only to create ZIP; export does not install the profile.
 .\scripts\init-project.ps1 -ProjectPath 'C:\path\to\project'
 .\scripts\init-project.ps1 -ProjectPath 'C:\path\to\project' -PreparedContentDirectory "$env:LOCALAPPDATA\CodexKit\staging\unique-drafts" -Apply
@@ -147,6 +158,6 @@ by text scanning. GitHub digest is account/release trust, not an offline signatu
 Complete means verified restore conditions, not that every plugin action, hook or
 Skill workflow has been exercised.
 
-Previous GitHub releases are superseded by Финал 00 and removed only after its asset is
+Previous GitHub releases are superseded by Финал 01 and removed only after its asset is
 verified. Git history/tags remain. An old local ZIP loses its online digest authority
 when its release is removed; use the current verified release for restoration.

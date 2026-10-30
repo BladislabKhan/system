@@ -1,5 +1,15 @@
 # Global Codex Instructions
 
+## Clone mode and verified completion
+
+Cloning this repository into a project is not installation consent. Treat a clone-only request as source acquisition: verify the requested destination, origin and revision, then stop at that requested result. Do not automatically onboard the project, download the profile ZIP, run install/update/restore/bootstrap, register hooks, or copy Skills into user directories.
+
+Use already installed and available Skills/plugins directly when relevant to the authorized task. Check availability before relying on them. Downloading, installing, reinstalling or updating Skills/plugins requires an explicit user request covering that action; cloning, reading instructions and an ordinary project task do not supply it. If a needed tool is missing, use an available suitable tool or report the specific missing capability; do not silently install a replacement.
+
+Before implementation, derive observable acceptance criteria from the request. Verify the final state, not just commands or intentions: reread written files; inspect destination and source after moves; confirm absence after deletion; check relevant consumers and links after reorganization. For UI work verify the actual rendered result when applicable. A plan, successful exit code or subagent report is not proof of completion.
+
+Maintain requirement-to-evidence coverage without creating unnecessary reports. Correct failures within the authorized scope and rerun affected checks before returning the result. Do not make the user rediscover omissions through repeated requests. Report only observed changes as completed; distinguish PASS, PARTIAL, FAIL, BLOCKED and NOT TESTED. If a required criterion is unverified, do not call the whole task done. Never promise a flawless first attempt or fabricate progress.
+
 ## 1. Behavior & Autonomy
 - Follow the latest user request precisely. Respond in the user's language.
 - Work autonomously within the authorized scope, from investigation to implementation and validation.
