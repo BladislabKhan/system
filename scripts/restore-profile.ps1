@@ -26,6 +26,20 @@ function Invoke-ProfileKitScript([string]$Path,[string[]]$Arguments) {
 }
 function Get-ProfileStatePath([string]$Id) { Join-Path (Join-Path (Join-Path $ctx.StateRoot 'profile-restores') $Id) 'state.json' }
 function Write-ProfileState($State) { Write-ProfileJson (Get-ProfileStatePath ([string]$State.rollbackId)) $State }
+function Assert-ProfileStateTargets($State) {
+    if (-not $State.PSObject.Properties['targetRoots']) { throw 'CONFLICT legacy restore state has no target roots; review its rollback before continuing.' }
+    foreach ($name in @('Profile','CodexHome','AgentsSkills','CodexSkills')) {
+        if (-not $State.targetRoots.PSObject.Properties[$name] -or -not [string]::Equals([string]$State.targetRoots.$name,[string]$ctx.$name,[StringComparison]::OrdinalIgnoreCase)) { throw 'CONFLICT restore target roots changed; refusing to reuse another profile state.' }
+    }
+}
+function Get-ProfileFileRoot([string]$Root) {
+    switch ($Root) {
+        'user-agents' { return $ctx.AgentsSkills }
+        'codex-home' { return $ctx.CodexSkills }
+        'toolkits' { return (Join-Path $ctx.CodexHome 'toolkits') }
+        default { throw 'Invalid profile destination root.' }
+    }
+}
 function Copy-ProfileAtomicFile([string]$Source,[string]$Target,[string]$ExpectedHash) {
     $parent=Split-Path -Parent $Target
     if(-not (Test-Path -LiteralPath $parent -PathType Container)){New-Item -ItemType Directory -Path $parent -Force|Out-Null}
@@ -129,21 +143,45 @@ function Get-ProfileDestinations([string]$Root,$Data) {
             $rel=$f.FullName.Substring($skillRoot.Length).TrimStart('\') -replace '\\','/'
             $p=$rel -split '/',3
             if($p.Count -ne 3 -or $p[0] -notin @('user-agents','codex-home') -or -not $declared.ContainsKey($p[0]+'/'+$p[1])){throw "Undeclared profile skill file: $rel"}
-            $base=if($p[0] -eq 'user-agents'){$ctx.AgentsSkills}else{$ctx.CodexSkills}
+            $base=Get-ProfileFileRoot $p[0]
             $sub=$p[1]+'/'+$p[2]; $target=[IO.Path]::GetFullPath((Join-Path $base ($sub -replace '/', [IO.Path]::DirectorySeparatorChar)))
             if(-not (Test-ProfileWithin $target $base)){throw 'Profile skill destination escaped its managed root.'}
             Assert-ProfileNoReparsePath $target
             $result.Add([pscustomobject]@{root=$p[0];relative=$sub;source=$f.FullName;target=$target;sha256=(Get-ProfileHash $f.FullName)})
         }
     }
+    $toolkits = if ($Data.PSObject.Properties['toolkits']) { @($Data.toolkits) } else { @() }
+    foreach ($toolkit in $toolkits) { if ($toolkit.name -cne 'awesome-design-md') { throw 'Unsupported profile toolkit.' } }
+    $toolkitRoot = Join-Path $Root 'profile/toolkits'
+    if (Test-Path -LiteralPath $toolkitRoot -PathType Container) {
+        foreach ($f in Get-ChildItem -LiteralPath $toolkitRoot -File -Recurse -Force) {
+            Assert-ProfileNoReparsePath $f.FullName
+            $rel = $f.FullName.Substring($toolkitRoot.Length).TrimStart('\') -replace '\\','/'
+            if ($rel -notmatch '^awesome-design-md/.+' -or @($toolkits | Where-Object { $_.name -ceq 'awesome-design-md' }).Count -ne 1) { throw 'Undeclared profile toolkit file.' }
+            $base = Get-ProfileFileRoot 'toolkits'
+            $target = [IO.Path]::GetFullPath((Join-Path $base $rel))
+            if (-not (Test-ProfileWithin $target $base)) { throw 'Toolkit destination escaped its managed root.' }
+            Assert-ProfileNoReparsePath $target
+            $result.Add([pscustomobject]@{root='toolkits';relative=$rel;source=$f.FullName;target=$target;sha256=(Get-ProfileHash $f.FullName)})
+        }
+    }
+    if ($Data.PSObject.Properties['prerequisites']) {
+        foreach ($p in @($Data.prerequisites)) {
+            if ($p.id -cne 'pixel-twin-lab-python' -or $p.skillName -cne 'pixel-twin-lab' -or $p.skillRoot -notin @('user-agents','codex-home') -or @($p.modules).Count -ne 1 -or $p.modules[0] -cne 'PIL' -or -not $declared.ContainsKey([string]$p.skillRoot+'/'+[string]$p.skillName)) { throw 'Unsupported profile prerequisite.' }
+        }
+    }
     foreach($m in @($Data.marketplaces)){
         if($m.type -eq 'builtin'){if($script:ProfileBuiltinMarketplaces -cnotcontains [string]$m.name){throw 'Unknown built-in marketplace.'}}
         elseif($m.type -eq 'git'){if(-not (Test-ProfileMarketplaceUrl ([string]$m.source))){throw "CONFLICT unsafe marketplace source: $($m.name)"}}
+        elseif($m.type -eq 'remote'){if($m.name -cne 'openai-curated-remote' -or $m.source){throw 'Unknown remote marketplace.'}}
+        elseif($m.type -eq 'kit'){if($m.name -cne 'openai-cloudflare' -or $m.source -cne 'marketplaces/openai-cloudflare'){throw 'Unknown Kit marketplace.'}}
         else{throw 'Marketplace entry type is invalid.'}
     }
     foreach($p in @($Data.plugins)){
         if([string]$p.id -notmatch '^[A-Za-z0-9._-]+$' -or ([string]$p.marketplace -ne '' -and [string]$p.marketplace -notmatch '^[A-Za-z0-9._-]+$')){throw 'Plugin identifier is invalid.'}
         if($p.marketplace -and @($Data.marketplaces|Where-Object{$_.name -ceq $p.marketplace}).Count -ne 1){throw 'Plugin marketplace is missing.'}
+        if($p.PSObject.Properties['restoreMethod'] -and $p.restoreMethod -notin @('install','account')){throw 'Invalid plugin restore method.'}
+        if($p.PSObject.Properties['installPolicy'] -and ($p.installPolicy -notin @('AVAILABLE','INSTALLED_BY_DEFAULT') -or ($p.installPolicy -eq 'INSTALLED_BY_DEFAULT' -and $p.restoreMethod -ne 'account'))){throw 'Invalid plugin install policy.'}
     }
     return $result.ToArray()
 }
@@ -176,20 +214,47 @@ function Assert-ProfileTrustedRelease($Release,[string]$ArchiveHash) {
 function Invoke-ProfilePluginRestore($State,$Data) {
     $cmd=Get-Command codex -ErrorAction SilentlyContinue
     if($null -eq $cmd){throw 'Codex CLI is missing; plugin restoration was not run.'}
-    foreach($m in @($Data.marketplaces|Where-Object{$_.type -eq 'git'})){
+    $present=@(Get-ProfilePluginInventory | ForEach-Object { [string]$_.name+'@'+[string]$_.marketplaceName })
+    $missing=@($Data.plugins | Where-Object { $present -cnotcontains ([string]$_.id+'@'+[string]$_.marketplace) })
+    $accountMissing=@($missing | Where-Object { $_.PSObject.Properties['restoreMethod'] -and $_.restoreMethod -eq 'account' })
+    if($accountMissing.Count){$State.status='account-required';Write-ProfileState $State;throw ('ACCOUNT REQUIRED: expected default/account plugins are not installed and enabled: '+(($accountMissing|ForEach-Object{$_.id+'@'+$_.marketplace}) -join ', ')+'. Sign in or enable them, then rerun restore.')}
+    $missingMarkets=@($missing|ForEach-Object marketplace)
+    foreach($m in @($Data.marketplaces|Where-Object{$_.type -in @('git','kit') -and $missingMarkets -ccontains $_.name})){
         if(@($State.marketplacesDone|Where-Object{$_ -ceq [string]$m.name}).Count){continue}
         $out=@()
-        try{$out=@(& $cmd.Source plugin marketplace add ([string]$m.source) 2>&1)}catch{if($_.Exception.Message -match '(?i)authenticat|not logged in|log in|login|credential|unauthorized|forbidden'){$State.status='AUTH REQUIRED';Write-ProfileState $State;throw "AUTH REQUIRED: run 'codex login', then repeat restore with -ArchivePath and -Apply."};$State.status='marketplace-failed';Write-ProfileState $State;throw "Marketplace restore failed for $($m.name); output withheld."}
+        $source=[string]$m.source
+        if($m.type -eq 'kit'){
+            $source=Join-Path $ctx.RepoRoot 'marketplaces/openai-cloudflare'
+            $marketManifest=Join-Path $source '.agents/plugins/marketplace.json'
+            Assert-ProfileNoReparsePath $marketManifest
+            if(-not (Test-Path -LiteralPath $marketManifest -PathType Leaf)){throw 'MISSING trusted Kit Cloudflare marketplace.'}
+        }
+        try{$out=@(& $cmd.Source plugin marketplace add $source 2>&1)}catch{if($_.Exception.Message -match '(?i)authenticat|not logged in|log in|login|credential|unauthorized|forbidden'){$State.status='AUTH REQUIRED';Write-ProfileState $State;throw "AUTH REQUIRED: run 'codex login', then repeat restore with -ArchivePath and -Apply."};$State.status='marketplace-failed';Write-ProfileState $State;throw "Marketplace restore failed for $($m.name); output withheld."}
         if($LASTEXITCODE -ne 0){$msg=($out|%{[string]$_}) -join ' ';if($msg -match '(?i)authenticat|not logged in|log in|login|credential|unauthorized|forbidden'){$State.status='AUTH REQUIRED';Write-ProfileState $State;throw "AUTH REQUIRED: run 'codex login', then repeat restore with -ArchivePath and -Apply."};$State.status=if($msg -match '(?i)not found|does not exist|could not resolve|repository.*missing'){'SOURCE MISSING'}else{'marketplace-failed'};Write-ProfileState $State;if($State.status -eq 'SOURCE MISSING'){throw "SOURCE MISSING: marketplace $($m.name) was not available; no credential output was shown."};throw "Marketplace restore failed for $($m.name); output withheld."}
         $State.marketplacesDone=@($State.marketplacesDone)+[string]$m.name;Write-ProfileState $State
     }
-    foreach($p in @($Data.plugins)){
+    foreach($p in $missing){
         $key=[string]$p.id+'@'+[string]$p.marketplace
-        if(@($State.pluginsDone|Where-Object{$_ -ceq $key}).Count){continue}
         $id=if($p.marketplace){$key}else{[string]$p.id};$out=@()
-        try{$out=@(& $cmd.Source plugin add $id 2>&1)}catch{if($_.Exception.Message -match '(?i)authenticat|not logged in|log in|login|credential|unauthorized|forbidden'){$State.status='AUTH REQUIRED';Write-ProfileState $State;throw "AUTH REQUIRED: run 'codex login', then repeat restore with -ArchivePath and -Apply."};$State.status='plugin-failed';Write-ProfileState $State;throw "Plugin restore failed for $($p.id); output withheld."}
+        try{$out=@(& $cmd.Source plugin add $id --json 2>&1)}catch{if($_.Exception.Message -match '(?i)authenticat|not logged in|log in|login|credential|unauthorized|forbidden'){$State.status='AUTH REQUIRED';Write-ProfileState $State;throw "AUTH REQUIRED: run 'codex login', then repeat restore with -ArchivePath and -Apply."};$State.status='plugin-failed';Write-ProfileState $State;throw "Plugin restore failed for $($p.id); output withheld."}
         if($LASTEXITCODE -ne 0){$msg=($out|%{[string]$_}) -join ' ';if($msg -match '(?i)authenticat|not logged in|log in|login|credential|unauthorized|forbidden'){$State.status='AUTH REQUIRED';Write-ProfileState $State;throw "AUTH REQUIRED: run 'codex login', then repeat restore with -ArchivePath and -Apply."};$State.status='plugin-failed';Write-ProfileState $State;throw "Plugin restore failed for $($p.id); output withheld."}
-        $State.pluginsDone=@($State.pluginsDone)+$key;Write-ProfileState $State
+        $State.pluginsDone=@(@($State.pluginsDone)+$key|Select-Object -Unique);Write-ProfileState $State
+    }
+    $verified=@(Get-ProfilePluginInventory | ForEach-Object { [string]$_.name+'@'+[string]$_.marketplaceName })
+    $notInstalled=@($Data.plugins|Where-Object{$verified -cnotcontains ([string]$_.id+'@'+[string]$_.marketplace)})
+    if($notInstalled.Count){$State.status='verification-failed';Write-ProfileState $State;throw ('NOT VERIFIED: plugin commands finished but these plugins are not installed and enabled: '+(($notInstalled|ForEach-Object{$_.id+'@'+$_.marketplace}) -join ', '))}
+}
+function Assert-ProfilePrerequisites($State,$Data) {
+    if(-not $Data.PSObject.Properties['prerequisites']){return}
+    foreach($p in @($Data.prerequisites)){
+        $skill=Join-Path (Get-ProfileFileRoot ([string]$p.skillRoot)) 'pixel-twin-lab'
+        $python=Join-Path $skill '.venv/Scripts/python.exe'
+        Assert-ProfileNoReparsePath $python
+        $ready=$false
+        if(Test-Path -LiteralPath $python -PathType Leaf){
+            try{ $output=@(& $python -I -B -c 'import sys, PIL; assert sys.version_info >= (3,10); assert 10 <= int(PIL.__version__.split(".")[0]) < 12' 2>&1);$ready=($LASTEXITCODE -eq 0) }catch{ $ready=$false }
+        }
+        if(-not $ready){$State.status='prerequisite-required';Write-ProfileState $State;throw ('PREREQUISITE REQUIRED: pixel-twin-lab needs Python 3.10+ and Pillow >=10,<12 in its .venv. Review and run '+(Join-Path $skill 'bootstrap.ps1')+' -Apply, then rerun restore. No dependencies were installed.')}
     }
 }
 function Get-ProfileRollbackConfigText([string[]]$InputLines,[object[]]$Changes) {
@@ -217,10 +282,11 @@ function Invoke-ProfileRollback {
     if($s.schemaVersion -ne 1 -or $s.rollbackId -ne $RollbackId){throw 'Profile rollback state is invalid.'}
     if($s.status -eq 'rollback-complete'){Write-Host "Rollback already complete: $RollbackId";return}
     if(-not [string]::Equals([IO.Path]::GetFullPath([string]$s.configPath),$ctx.ConfigPath,[StringComparison]::OrdinalIgnoreCase)){throw 'CODEX_HOME changed since restore; refusing rollback.'}
+    if($s.PSObject.Properties['targetRoots']){Assert-ProfileStateTargets $s}
     $conflicts=New-Object System.Collections.Generic.List[string];$targets=New-Object System.Collections.Generic.List[object]
     foreach($f in @($s.profileFiles)){
-        if($f.root -notin @('user-agents','codex-home')){throw 'Invalid rollback destination root.'}
-        $base=if($f.root -eq 'user-agents'){$ctx.AgentsSkills}else{$ctx.CodexSkills};$rel=[string]$f.relative
+        $base=Get-ProfileFileRoot ([string]$f.root);$rel=[string]$f.relative
+        if($f.root -eq 'toolkits' -and $rel -notmatch '^awesome-design-md[/\\].+'){throw 'Invalid rollback toolkit.'}
         if([IO.Path]::IsPathRooted($rel) -or @($rel -split '[\\/]'|?{$_ -in @('','..','.')}).Count){throw 'Unsafe rollback relative path.'}
         $target=[IO.Path]::GetFullPath((Join-Path $base $rel));if(-not (Test-ProfileWithin $target $base)){throw 'Rollback target escapes managed root.'}
         Assert-ProfileNoReparsePath $target
@@ -298,10 +364,12 @@ try{
 if($archiveData.schemaVersion -ne 1 -or $archiveData.release.owner -cne 'BladislabKhan' -or $archiveData.release.repository -cne 'codex-kit' -or [string]$archiveData.release.tag -cnotmatch '^profile-\d{8}(?:-v[1-9]\d*)?$' -or $archiveData.release.asset -cne 'codex-kit-profile.zip'){throw 'Profile release provenance metadata is invalid.'}
 if($Apply){Assert-ProfileTrustedRelease $archiveData.release $archiveHash}
 $stateRoot=Join-Path $ctx.StateRoot 'profile-restores'
+$existing=$null
 if($Apply -and (Test-Path -LiteralPath $stateRoot -PathType Container)){
     foreach($stateFile in Get-ChildItem -LiteralPath $stateRoot -Filter state.json -File -Recurse){
+        Assert-ProfileNoReparsePath $stateFile.FullName
         try{$completed=Get-Content -LiteralPath $stateFile.FullName -Raw|ConvertFrom-Json}catch{continue}
-        if($completed.archiveSha256 -eq $archiveHash -and $completed.status -eq 'complete'){Write-Host "Profile restore already complete: $($completed.rollbackId)";return}
+        if($completed.archiveSha256 -eq $archiveHash -and $completed.status -ne 'rollback-complete'){Assert-ProfileStateTargets $completed;$existing=$completed;break}
     }
 }
 $stage=Join-Path $ctx.StateRoot ('restore-staging\'+[guid]::NewGuid().ToString('N'));$extract=Join-Path $stage 'extracted'
@@ -321,20 +389,16 @@ try{
     $kitPreview=Invoke-ProfileKitScript -Path $kitInstall -Arguments ([string[]]@())
     if($kitPreview.conflict){throw 'Kit install preview found conflicts; no changes were made.'}
     $pluginIds=@($data.plugins|ForEach-Object{if($_.marketplace){$_.id+'@'+$_.marketplace}else{$_.id}})
-    $marketLabels=@($data.marketplaces|ForEach-Object{if($_.type -eq 'git'){$u=$null;[void][Uri]::TryCreate([string]$_.source,[UriKind]::Absolute,[ref]$u);$_.name+' ('+$u.Host+')'}else{$_.name+' (built-in)'}})
+    $marketLabels=@($data.marketplaces|ForEach-Object{if($_.type -eq 'git'){$u=$null;[void][Uri]::TryCreate([string]$_.source,[UriKind]::Absolute,[ref]$u);$_.name+' ('+$u.Host+')'}else{$_.name+' ('+$_.type+')'}})
     Write-Host "Restore plan: $($dest.Count) profile files; Kit install preview passed."
     Write-Host ('Enabled plugin IDs: '+($pluginIds -join ', '))
     Write-Host ('Marketplace sources: '+($marketLabels -join ', '))
+    if($data.PSObject.Properties['prerequisites'] -and @($data.prerequisites).Count){Write-Host 'Prerequisite: pixel-twin-lab requires its local Python 3.10+ environment with Pillow >=10,<12. Restore never installs dependencies.'}
     if(-not $Apply){Write-Host 'Release provenance will be verified against GitHub asset SHA-256 before apply.'}
     if(-not $Apply){Write-Host 'Preview only. Re-run with -ArchivePath and -Apply to apply.';return}
-    $existing=$null
-    if(Test-Path -LiteralPath $stateRoot -PathType Container){
-        foreach($f in Get-ChildItem -LiteralPath $stateRoot -Filter state.json -File -Recurse){
-            try{$candidate=Get-Content -LiteralPath $f.FullName -Raw|ConvertFrom-Json}catch{continue}
-            if($candidate.archiveSha256 -eq $archiveHash -and $candidate.status -in @('AUTH REQUIRED','in-progress','plugin-failed','marketplace-failed','SOURCE MISSING')){$existing=$candidate;break}
-        }
-    }
     if($existing){$s=$existing}else{$s=[pscustomobject]@{schemaVersion=1;rollbackId=[DateTime]::UtcNow.ToString('yyyyMMdd-HHmmssfff');archiveSha256=$archiveHash;status='in-progress';createdAtUtc=[DateTime]::UtcNow.ToString('o');kitBackupId=$null;configPath=$ctx.ConfigPath;configCreated=$false;configCreatedHash=$null;configBackupPath=$null;configOriginalHash=$null;configAppliedHash=$null;profileFiles=@();preferenceChanges=@();plugins=@();marketplaces=@();pluginsDone=@();marketplacesDone=@()}}
+    if(-not $s.PSObject.Properties['targetRoots']){$s|Add-Member -NotePropertyName targetRoots -NotePropertyValue ([pscustomobject]@{Profile=$ctx.Profile;CodexHome=$ctx.CodexHome;AgentsSkills=$ctx.AgentsSkills;CodexSkills=$ctx.CodexSkills})}
+    $s.status='in-progress'
     if(-not $s.kitBackupId){
         $applied=Invoke-ProfileKitScript -Path $kitInstall -Arguments ([string[]]@('-Apply'))
         if($applied.conflict){throw 'Kit install reported conflicts.'}
@@ -365,7 +429,12 @@ try{
         Write-ProfileAtomicText -Path $ctx.ConfigPath -Text $pref.text -ExpectedHash $s.configAppliedHash -ExpectedCurrentHash $s.configOriginalHash -ExpectMissing:$configWasMissing
     }
     $s.plugins=@($data.plugins);$s.marketplaces=@($data.marketplaces);Write-ProfileState $s
+    Assert-ProfilePrerequisites $s $data
     Invoke-ProfilePluginRestore $s $data
+    foreach($d in $dest){if((Get-ProfileHash $d.target) -ne $d.sha256){$s.status='verification-failed';Write-ProfileState $s;throw 'NOT VERIFIED: profile files changed during restore.'}}
+    $verifiedPrefs=Get-ProfilePreferencePlan $ctx.ConfigPath @($data.preferences)
+    $verifiedKit=Invoke-ProfileKitScript -Path $kitInstall -Arguments ([string[]]@())
+    if($verifiedPrefs.changes.Count -or $verifiedKit.conflict -or $verifiedKit.text -match '(?im)^\s*(CREATE|REPLACE|APPEND|CONFLICT)\s'){$s.status='verification-failed';Write-ProfileState $s;throw 'NOT VERIFIED: Kit files or preferences do not match the restore plan.'}
     $s.status='complete';Write-ProfileState $s
     Write-Host "Profile restore complete. RollbackId: $($s.rollbackId)"
     Write-Host 'Profile rollback will not remove plugins or marketplaces.'

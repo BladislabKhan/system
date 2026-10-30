@@ -11,7 +11,8 @@ $ctx = Get-ProfileContext
 $repo = $ctx.RepoRoot
 if ([string]::IsNullOrWhiteSpace($ReleaseTag)) { $ReleaseTag = 'profile-' + (Get-Date -Format 'yyyyMMdd') }
 if ($ReleaseTag -cnotmatch '^profile-\d{8}(?:-v[1-9]\d*)?$') { throw 'ReleaseTag must use profile-YYYYMMDD or profile-YYYYMMDD-vN where N is positive.' }
-$config = Read-ProfileCodexConfig $ctx.ConfigPath
+$config = Read-ProfileCodexConfig $ctx.ConfigPath -PreferencesOnly
+$inventory = ConvertTo-ProfilePluginManifest @(Get-ProfilePluginInventory)
 $files = New-Object System.Collections.Generic.List[object]
 $kitSkillNames = @()
 $kitSkills = Join-Path $repo '.agents\skills'
@@ -29,7 +30,9 @@ $kitDirectories = @(
     @{ path='hooks'; prefix='kit/hooks/' },
     @{ path='scripts'; prefix='kit/scripts/' },
     @{ path='templates'; prefix='kit/templates/' },
-    @{ path='tests'; prefix='kit/tests/' }
+    @{ path='tests'; prefix='kit/tests/' },
+    @{ path='profile-overrides'; prefix='kit/profile-overrides/' },
+    @{ path='marketplaces'; prefix='kit/marketplaces/' }
 )
 foreach ($directory in $kitDirectories) {
     $files.AddRange([object[]](Get-ProfileSafeFiles (Join-Path $repo $directory.path) $directory.prefix))
@@ -60,6 +63,28 @@ foreach ($source in @(
     }
 }
 
+$overrides = Join-Path $repo 'profile-overrides/skills'
+foreach ($override in @(Get-ProfileSafeFiles $overrides 'profile/skills/')) {
+    $parts = $override.relative -split '/',5
+    if ($parts.Count -ne 5 -or $parts[2] -notin @('user-agents','codex-home')) { throw 'Invalid Skill override path.' }
+    if (@($skillRecords | Where-Object { $_.root -ceq $parts[2] -and $_.name -ceq $parts[3] }).Count -eq 0) { continue }
+    $matched = @($files | Where-Object { $_.relative -ceq $override.relative })
+    if ($matched.Count -gt 1) { throw "Duplicate packaged Skill file: $($override.relative)" }
+    if ($matched.Count -eq 1) { $matched[0].source = $override.source }
+    else { $files.Add($override) }
+}
+$toolkits = @()
+if (@($skillRecords | Where-Object { $_.name -ceq 'awesome-design-md' }).Count) {
+    $toolkitRoot = Join-Path $ctx.CodexHome 'toolkits/awesome-design-md'
+    $toolkitFiles = @(Get-ProfileSafeFiles $toolkitRoot 'profile/toolkits/awesome-design-md/')
+    if ($toolkitFiles.Count -eq 0) { throw 'MISSING awesome-design-md toolkit required by the packaged Skill.' }
+    $files.AddRange([object[]]$toolkitFiles)
+    $toolkits = @([pscustomobject]@{ name='awesome-design-md' })
+}
+$prerequisites = @($skillRecords | Where-Object { $_.name -ceq 'pixel-twin-lab' } | ForEach-Object {
+    [pscustomobject]@{ id='pixel-twin-lab-python'; skillRoot=$_.root; skillName=$_.name; modules=@('PIL') }
+})
+
 foreach ($agent in $script:ProfilePilotAgents) {
     $agentPath = Join-Path $repo ('.codex\agents\' + $agent + '.toml')
     if (-not (Test-Path -LiteralPath $agentPath -PathType Leaf)) { throw "MISSING pilot agent profile: $agent" }
@@ -70,8 +95,10 @@ $profileData = [pscustomobject]@{
     schemaVersion=1
     release=[pscustomobject]@{ owner='BladislabKhan'; repository='codex-kit'; tag=$ReleaseTag; asset='codex-kit-profile.zip' }
     skills=$skillRecords.ToArray()
-    plugins=$config.plugins
-    marketplaces=$config.marketplaces
+    toolkits=$toolkits
+    prerequisites=$prerequisites
+    plugins=$inventory.plugins
+    marketplaces=$inventory.marketplaces
     preferences=$config.preferences
 }
 
@@ -83,12 +110,12 @@ foreach ($file in $files) {
     if ($secret) { throw "High-confidence secret found: path=$($file.relative); type=$secret. Export stopped; secret value was not displayed." }
 }
 
-Write-Host "Export plan: $($files.Count) Kit and Skill files; $(@($config.plugins).Count) enabled plugin IDs; $(@($config.marketplaces).Count) referenced marketplaces."
-$pluginIds = @($config.plugins | ForEach-Object { if ($_.marketplace) { $_.id+'@'+$_.marketplace } else { $_.id } } | Sort-Object -Unique)
+Write-Host "Export plan: $($files.Count) Kit and Skill files; $(@($inventory.plugins).Count) installed and enabled plugin IDs; $(@($inventory.marketplaces).Count) referenced marketplaces."
+$pluginIds = @($inventory.plugins | ForEach-Object { $_.id+'@'+$_.marketplace+' ['+$_.restoreMethod+']' } | Sort-Object -Unique)
 $marketplaceLabels = @()
-foreach ($market in $config.marketplaces) {
+foreach ($market in $inventory.marketplaces) {
     if ($market.type -eq 'git') { $uri=$null; [void][Uri]::TryCreate([string]$market.source,[UriKind]::Absolute,[ref]$uri); $marketplaceLabels += $market.name+' ('+$uri.Host+')' }
-    else { $marketplaceLabels += $market.name+' (built-in)' }
+    else { $marketplaceLabels += $market.name+' ('+$market.type+')' }
 }
 Write-Host ("Enabled plugin IDs: " + ($pluginIds -join ', '))
 Write-Host ("Marketplace sources: " + (($marketplaceLabels | Sort-Object -Unique) -join ', '))

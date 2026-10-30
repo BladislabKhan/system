@@ -13,3 +13,14 @@ This map preserves the responsibilities of the imported `context/AGENTS.md` befo
 - First-project onboarding: `.agents/skills/init-project/SKILL.md` and `references/START_PROJECT.md` guide evidence-based drafts; `scripts/init-project.ps1` previews and creates only missing targets from prepared content.
 
 No project-specific facts are added to the reusable templates.
+
+## 2026-10-30 audit corrections
+
+- Restored staged-diff review, exclusion of unrelated commit changes and the check of
+  deployment before ignoring dist in templates/project/AGENTS.md.
+- Restored visual-mockup-only boundaries in the template and prototyping Skill.
+- Read-only audit/inspection explicitly skips onboarding writes and installation.
+- Reviewed personal global rules, including browser isolation and Chisle, live in
+  core/personal-agents.md and compose the managed block at installation.
+- START_PROJECT now points to the init-project Skill reference; resolve its command
+  from a trusted clone instead of assuming it is on PATH.

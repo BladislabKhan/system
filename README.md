@@ -1,88 +1,134 @@
 # Codex Kit
 
-Personal Windows Codex configuration kit. The private GitHub repository is the canonical source; the Obsidian vault keeps one pointer note at `Настройки/CODEX.md`.
+Personal Windows Codex configuration. This private repository is the source of truth;
+project facts stay with each project. Current release: **[Финал](https://github.com/BladislabKhan/codex-kit/releases/tag/profile-20261030-v1)**.
 
-## Contents
+## What it restores
 
-- `.agents/skills/` — six repeatable workflow Skills and the `init-project` Skill.
-- `.codex/agents/` — five pilot TOML agents; `agents/profiles/` retains the 16 original Markdown role profiles.
-- `.codex/hooks/` — source scripts for the already-registered global SessionStart and Stop hooks.
-- `templates/project/` — reusable project context templates.
-- `scripts/` — preview-first install, update, rollback, project initialization, and portable profile export/restore commands.
-- `core/` — the small managed block added to the existing global `AGENTS.md`.
+- Seven Kit Skills, five pilot TOML roles and the 16 original Markdown role references.
+- Portable personal rules (browser isolation, autonomy, verification and Chisle) plus
+  task routing in one managed global AGENTS block. Existing text outside it is preserved.
+- User Skills, with reviewed Codex/Windows overrides applied only to archive copies.
+- Awesome Design.md references, including their MIT license and source commit.
+- Actual installed/enabled plugins from the CLI inventory, including remote/account
+  plugins. Default/account entries are verified instead of forcibly installed.
+- Allowlisted preferences: memories enabled-state and locale, not raw config.toml.
 
-## Commands
+The ZIP is a portable configuration package, not a full machine backup. Plugin payloads
+come from their marketplaces; upstream versions may change. Credentials, sessions,
+history, memory contents, non-pilot user TOML roles, hook registrations and separate
+user MCP configurations are not copied.
 
-From PowerShell in this clone, run without `-Apply` to preview. Add `-Apply` only when ready to change the user-level Codex setup:
+## Work modes and context
+
+Read-only inspection/audit never authorizes context creation or installation.
+Implementation/context-preparation can initialize missing context with init-project.
+Existing files are preserved; unsupported facts stay UNKNOWN.
+
+For substantive work: QS triage → only relevant specialists → wait for every result →
+independent QS review → bounded correction/retest when needed → finish task threads.
+Simple tasks stay in the parent. At most two specialists run concurrently and three
+task subagents total including QS. Keep facts and next steps in PROJECT, ARCHITECTURE,
+DECISIONS, TASKS and relevant DESIGN; read them on subsequent tasks. Roles are instructions,
+not extra permissions or a permanent background service.
+
+## Restore after reinstalling Windows
+
+Prerequisites: Git, GitHub CLI, a supported Codex CLI and private repository access.
+Sign in yourself when requested. Run restoration from a trusted clone matching the
+release tag, never from inside the ZIP.
+
+```powershell
+gh auth login
+gh repo clone BladislabKhan/codex-kit "$env:LOCALAPPDATA\CodexKit\codex-kit"
+Set-Location "$env:LOCALAPPDATA\CodexKit\codex-kit"
+git checkout profile-20261030-v1
+New-Item -ItemType Directory -Force -Path "$env:LOCALAPPDATA\CodexKit\archives" | Out-Null
+gh release download profile-20261030-v1 --repo BladislabKhan/codex-kit --pattern codex-kit-profile.zip --dir "$env:LOCALAPPDATA\CodexKit\archives"
+.\scripts\restore-profile.ps1 -ArchivePath "$env:LOCALAPPDATA\CodexKit\archives\codex-kit-profile.zip"
+.\scripts\restore-profile.ps1 -ArchivePath "$env:LOCALAPPDATA\CodexKit\archives\codex-kit-profile.zip" -Apply
+```
+
+Preview leaves the user profile unchanged; validation uses temporary staging outside
+the vault. Apply checks GitHub's release-asset SHA-256 before extraction/writes and
+compares packaged Kit sources with the clone. Conflicting existing files stop restore.
+Resume after resolving authentication or prerequisites. Old complete records are not
+proof: current target paths, files, preferences and installed/enabled plugins are checked.
+
+Pixel Twin requires Python 3.10+ and Pillow >=10,<12. Environments are not copied between
+Windows installations. Missing dependencies produce prerequisite-required. Review the
+packaged Skill's bootstrap.ps1, preview it, then explicitly run -Apply to create its
+local environment from an existing Python. -PythonPath accepts a real Python executable
+when PATH has only a Windows Store alias. Kit does not install system Python. Browser
+capture additionally needs available Node/Playwright/browser tools.
+
+Hooks are copied but not registered or trusted automatically. Separate MCP servers and
+account connections need their own supported setup/login. See [remaining checks](NOT_DONE.md).
+
+## Install, update and rollback
+
+For Kit rules/roles/Skills only, without the personal archive:
 
 ```powershell
 .\scripts\install.ps1
 .\scripts\install.ps1 -Apply
 .\scripts\update.ps1
 .\scripts\update.ps1 -Apply
+.\scripts\rollback.ps1 -BackupId 'yyyyMMdd-HHmmssfff'
+.\scripts\rollback.ps1 -BackupId 'yyyyMMdd-HHmmssfff' -Apply
 ```
 
-For the first substantive task in a project with missing context, the router runs the onboarding Skill automatically. It inspects the project and creates only missing files from verified evidence. `-PreparedContentDirectory` supplies complete drafts; without it the script keeps its blank-template mode for explicit manual setup. `-IncludeDesign` adds `DESIGN.md` for interface projects:
+Update requires a clean checkout tracking an origin branch. After a detached release
+restore, switch to the intended branch only when you want an update. Managed hashes and
+backups live outside the vault. Existing global AGENTS text and hooks are preserved.
 
-```powershell
-.\scripts\init-project.ps1 -ProjectPath 'C:\path\to\project'
-.\scripts\init-project.ps1 -ProjectPath 'C:\path\to\project' -IncludeDesign -Apply
-.\scripts\init-project.ps1 -ProjectPath 'C:\path\to\project' -PreparedContentDirectory "$env:LOCALAPPDATA\CodexKit\staging\project-context-unique"
-.\scripts\init-project.ps1 -ProjectPath 'C:\path\to\project' -PreparedContentDirectory "$env:LOCALAPPDATA\CodexKit\staging\project-context-unique" -Apply
-```
-
-Use `rollback.ps1` with a backup ID shown by the installer to restore managed settings. The scripts must refuse to overwrite files changed outside the kit's last recorded hash.
-
-## Task and subagent lifecycle
-
-- Simple one-step work stays in the parent session. For substantive work, QS triages first and remains the quality gate through the final review; only the relevant Skills and specialists are used.
-- The parent waits for all selected specialists, then gives QS the diff and their evidence. QS returns `PASS`, `FAIL`, or `PARTIAL`; failed work gets a bounded correction and a focused recheck before QS reviews again.
-- Keep at most two specialists active and three task subagents total, including QS. Close task-specific agent threads after review and evidence collection; installed TOML roles remain available for future tasks.
-- Do not present the final task result before QS's verdict and cleanup. Report any remaining active thread or `NOT TESTED` check.
-
-## Windows profile archive
-
-Export the current user-managed Skills, five Kit agents, enabled plugins, and portable allowlisted preferences to one ZIP. The exporter omits the raw `config.toml`, auth/session data, memories, history, local caches, and machine-specific paths. It previews first:
-
-```powershell
-.\scripts\export-profile.ps1 -OutputPath "$env:LOCALAPPDATA\CodexKit\archives\codex-kit-profile.zip" -ReleaseTag 'profile-20261029-v2'
-.\scripts\export-profile.ps1 -OutputPath "$env:LOCALAPPDATA\CodexKit\archives\codex-kit-profile.zip" -ReleaseTag 'profile-20261029-v2' -Apply
-```
-
-For each release, export with that release's tag, then upload the asset as `codex-kit-profile.zip`. Current private asset: [profile-20261029-v2 ZIP](https://github.com/BladislabKhan/codex-kit/releases/download/profile-20261029-v2/codex-kit-profile.zip). Legacy `profile-YYYYMMDD` tags remain valid; follow-up releases use `profile-YYYYMMDD-vN`. The exporter keeps the legacy date-only default; when that date already has a release, pass the next `-vN` explicitly. The Obsidian pointer note records the verified SHA-256.
-
-After reinstalling Windows, install Git, Codex CLI, and GitHub CLI. Sign in with access to the private repository, clone the Kit, and check out the Git tag matching the profile release. Run the restore script from that clone. Preview does not change the profile; Apply checks the archive SHA-256 against the exact GitHub Release asset before extraction or writes, then confirms every packaged Kit file matches the trusted clone. Plugins are installed from their configured marketplaces; if Codex asks for authentication, sign in and rerun restore.
-
-```powershell
-gh auth login
-gh repo clone BladislabKhan/codex-kit "$env:LOCALAPPDATA\CodexKit\codex-kit"
-Set-Location "$env:LOCALAPPDATA\CodexKit\codex-kit"
-git checkout profile-20261029-v2
-New-Item -ItemType Directory -Force -Path "$env:LOCALAPPDATA\CodexKit\archives" | Out-Null
-gh release download profile-20261029-v2 --repo BladislabKhan/codex-kit --pattern codex-kit-profile.zip --dir "$env:LOCALAPPDATA\CodexKit\archives"
-.\scripts\restore-profile.ps1 -ArchivePath "$env:LOCALAPPDATA\CodexKit\archives\codex-kit-profile.zip"
-.\scripts\restore-profile.ps1 -ArchivePath "$env:LOCALAPPDATA\CodexKit\archives\codex-kit-profile.zip" -Apply
-```
-
-Do not run a restore script from inside the downloaded ZIP. Use the script from the cloned repository; the archive is treated as data until its trusted GitHub digest is verified.
-
-The restore process preserves differing existing files and stops on conflicts. Keep the ZIP outside the Obsidian vault. The returned `RollbackId` can remove only unchanged files created by that restore and restore the Kit-managed backup; installed plugins and marketplaces remain for manual removal.
+Profile restore prints its own RollbackId:
 
 ```powershell
 .\scripts\restore-profile.ps1 -RollbackId 'yyyyMMdd-HHmmssfff'
 .\scripts\restore-profile.ps1 -RollbackId 'yyyyMMdd-HHmmssfff' -Apply
 ```
 
-## Safety and scope
+Rollback removes unchanged files created by that restore and restores managed backups.
+Plugins, marketplaces and subsequently installed dependency environments remain. A
+different target profile or edited files cause a conflict.
 
-- The project-specific context stays with each project; shared templates contain no project-specific facts.
-- Memories remain enabled in the existing Codex configuration and remain supplemental to project instructions.
-- Existing global hooks are retained and not duplicated. The installer does not trust hooks automatically.
-- `hooks/hooks.json` is the preserved original reference, not an installer input; it is not merged into global hook registrations.
-- The ZIP is a portability snapshot, not a full Windows or Codex profile backup. It includes Kit sources, Skills that contain `SKILL.md`, the five Kit roles, enabled plugin IDs, GitHub marketplace URLs, and allowlisted preferences. It excludes the raw `config.toml`, user global `AGENTS.md`, hook registrations, user TOML agents, auth/session data, memory contents, and history.
-- The ZIP manifest verifies file sizes and hashes. Before applying, restore compares the whole archive against GitHub's SHA-256 digest for the exact private release asset named in the manifest. This trusts the private GitHub repository and locally signed-in GitHub account; it is not an offline digital signature.
-- Marketplace restore accepts HTTPS GitHub owner/repository sources only. Preview lists plugin IDs and marketplace hosts before applying.
-- Export scans readable text for high-confidence secret patterns and removes sensitive URL query values. Binary Skill assets remain intact and cannot be proven secret-free by text scanning; review the final private release before sharing it.
-- Restore caps ZIPs at 10,000 entries, 512 MiB uncompressed total, and 64 MiB per entry. Profile files use staged hash checks and atomic replacement; config preimages stay in `%LOCALAPPDATA%\CodexKit\profile-restores` outside the vault.
-- TOML role instructions inherit the parent session's permissions; they are not a sandbox.
-- Plugin payloads are fetched from their original marketplaces; the profile ZIP stores a safe install manifest, not authentication state.
+## Export and project setup
+
+```powershell
+.\scripts\export-profile.ps1 -OutputPath "$env:LOCALAPPDATA\CodexKit\archives\new-profile.zip" -ReleaseTag 'profile-20261030-v1'
+# Add -Apply only to create ZIP; export does not install the profile.
+.\scripts\init-project.ps1 -ProjectPath 'C:\path\to\project'
+.\scripts\init-project.ps1 -ProjectPath 'C:\path\to\project' -PreparedContentDirectory "$env:LOCALAPPDATA\CodexKit\staging\unique-drafts" -Apply
+```
+
+Use a new versioned tag for a future release. Never overwrite an archive or release tag.
+-IncludeDesign adds DESIGN.md. Without prepared drafts, explicit manual setup creates
+blank templates. Keep archives outside Obsidian.
+
+Export uses live inventory as the plugin source; config supplies only allowlisted
+preferences. Unknown sources or policies stop export. Cloudflare's local marketplace is included
+in the clone; remote marketplaces are not fabricated as Git URLs.
+
+## Validation and safety
+
+See [audit resolutions](docs/audit-resolution.md) and [verified state](CONTEXT.md).
+Tests use temporary fixtures and mocked CLIs, never real plugin installation:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\profile\test-profile.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\test-init-project.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\test-portability.ps1
+node .\tests\test-playwright-loader.mjs
+```
+
+ZIP limits: 10,000 entries, 512 MiB uncompressed total, 64 MiB per entry. Paths, sizes,
+hashes, reparse points and destination conflicts are checked. Export scans readable
+text and redacts sensitive query values; binary assets cannot be guaranteed secret-free
+by text scanning. GitHub digest is account/release trust, not an offline signature.
+Complete means verified restore conditions, not that every plugin action, hook or
+Skill workflow has been exercised.
+
+Previous GitHub releases are superseded by Финал and removed only after its asset is
+verified. Git history/tags remain. An old local ZIP loses its online digest authority
+when its release is removed; use the current verified release for restoration.

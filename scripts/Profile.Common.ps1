@@ -99,7 +99,7 @@ function ConvertTo-ProfilePortableText([string]$Text) {
     $out = [regex]::Replace($Text,'(?i)([?&](?:access[_-]?token|sealed[_-]?token|api[_-]?key|apikey|client[_-]?secret|auth[_-]?token|token|secret|signature|sig|key)=)[^&#\s"''<>]+', '${1}[REDACTED]')
     $out = [regex]::Replace($out,'(?i)[A-Z]:[\\/]+Users[\\/]+[^\\/\s"''<>]+', '$$env:USERPROFILE')
     $out = [regex]::Replace($out,'(?i)%USERPROFILE%','$$env:USERPROFILE')
-    return $out
+    return ($out -replace "`r`n", "`n")
 }
 
 function Get-ProfileSecretType([string]$Text) {
@@ -133,7 +133,7 @@ function ConvertFrom-ProfileTomlScalar([string]$Value) {
     return $null
 }
 
-function Read-ProfileCodexConfig([string]$Path) {
+function Read-ProfileCodexConfig([string]$Path, [switch]$PreferencesOnly) {
     if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { throw 'Codex config.toml is missing.' }
     Assert-ProfileNoReparsePath $Path
     $lines = [IO.File]::ReadAllLines($Path)
@@ -188,7 +188,7 @@ function Read-ProfileCodexConfig([string]$Path) {
         }
     }
     $selectedMarkets = New-Object System.Collections.Generic.List[object]
-    foreach ($market in @($plugins | ForEach-Object marketplace | Where-Object { $_ } | Select-Object -Unique)) {
+    foreach ($market in @($plugins | ForEach-Object marketplace | Where-Object { $_ -and -not $PreferencesOnly } | Select-Object -Unique)) {
         if ($script:ProfileBuiltinMarketplaces -ccontains $market) { $selectedMarkets.Add([pscustomobject]@{ name=$market; type='builtin'; source=$null }) }
         elseif (-not $markets.ContainsKey($market)) { throw "MISSING marketplace source for enabled plugin market: $market" }
         elseif ($markets[$market].type -ne 'git' -or -not (Test-ProfileMarketplaceUrl ([string]$markets[$market].source))) { throw "CONFLICT unsafe marketplace source for enabled plugin market: $market" }
@@ -199,6 +199,49 @@ function Read-ProfileCodexConfig([string]$Path) {
         marketplaces=$selectedMarkets.ToArray()
         preferences=@($preferences | Sort-Object section,key -Unique)
     }
+}
+
+function Get-ProfilePluginInventory {
+    $cmd = Get-Command codex -ErrorAction SilentlyContinue
+    if ($null -eq $cmd) { throw 'Codex CLI is missing; plugin inventory cannot be verified.' }
+    try { $output = @(& $cmd.Source plugin list --json 2>&1) }
+    catch { throw 'Plugin inventory could not be read; sign in to Codex and retry. Raw output withheld.' }
+    if ($LASTEXITCODE -ne 0) { throw 'Plugin inventory could not be read; sign in to Codex and retry. Raw output withheld.' }
+    try { $data = ($output -join [Environment]::NewLine) | ConvertFrom-Json }
+    catch { throw 'Codex plugin list returned invalid JSON.' }
+    if ($null -eq $data -or -not $data.PSObject.Properties['installed']) { throw 'Codex plugin inventory has no installed list.' }
+    foreach ($plugin in @($data.installed)) {
+        foreach ($key in @('name','marketplaceName','installed','enabled')) {
+            if (-not $plugin.PSObject.Properties[$key]) { throw 'Codex plugin inventory entry is incomplete.' }
+        }
+        if ($plugin.installed -isnot [bool] -or $plugin.enabled -isnot [bool]) { throw 'Codex plugin inventory flags are invalid.' }
+        if ($plugin.installed -and $plugin.enabled) { $plugin }
+    }
+}
+
+function ConvertTo-ProfilePluginManifest([object[]]$Inventory) {
+    $plugins = New-Object System.Collections.Generic.List[object]
+    $markets = @{}
+    foreach ($plugin in $Inventory) {
+        $id = [string]$plugin.name; $market = [string]$plugin.marketplaceName
+        if ($id -notmatch '^[A-Za-z0-9._-]+$' -or $market -notmatch '^[A-Za-z0-9._-]+$') { throw 'Codex plugin identifier is not portable.' }
+        $policy = if ($plugin.PSObject.Properties['installPolicy']) { [string]$plugin.installPolicy } else { 'AVAILABLE' }
+        if ($policy -notin @('AVAILABLE','INSTALLED_BY_DEFAULT')) { throw "Unsupported plugin install policy: $id" }
+        $source = if ($plugin.PSObject.Properties['marketplaceSource']) { $plugin.marketplaceSource } else { $null }
+        if ($market -ceq 'openai-cloudflare') {
+            $record = [pscustomobject]@{ name=$market; type='kit'; source='marketplaces/openai-cloudflare' }
+        } elseif ($script:ProfileBuiltinMarketplaces -ccontains $market) {
+            $record = [pscustomobject]@{ name=$market; type='builtin'; source=$null }
+        } elseif ($market -ceq 'openai-curated-remote') {
+            $record = [pscustomobject]@{ name=$market; type='remote'; source=$null }
+        } elseif ($null -ne $source -and $source.PSObject.Properties['sourceType'] -and $source.sourceType -eq 'git' -and $source.PSObject.Properties['source'] -and (Test-ProfileMarketplaceUrl ([string]$source.source))) {
+            $record = [pscustomobject]@{ name=$market; type='git'; source=[string]$source.source }
+        } else { throw "MISSING portable marketplace source for installed plugin: $id@$market" }
+        if ($markets.ContainsKey($market) -and (($markets[$market].type -ne $record.type) -or ($markets[$market].source -cne $record.source))) { throw "CONFLICT marketplace sources: $market" }
+        $markets[$market] = $record
+        $plugins.Add([pscustomobject]@{ id=$id; marketplace=$market; installPolicy=$policy; restoreMethod=$(if ($policy -eq 'INSTALLED_BY_DEFAULT') { 'account' } else { 'install' }) })
+    }
+    [pscustomobject]@{ plugins=@($plugins | Sort-Object marketplace,id -Unique); marketplaces=@($markets.Values | Sort-Object name) }
 }
 
 function Get-ProfileSafeFiles([string]$Root,[string]$RelativePrefix) {
@@ -235,7 +278,8 @@ function Assert-ProfileArchivePath([string]$Path) {
 function Assert-ProfileAllowedArchivePath([string]$Path) {
     if ($Path -in @('manifest.json','profile/profile.json','kit/AGENTS.md','kit/CONTEXT.md','kit/NOT_DONE.md','kit/README.md')) { return }
     if ($Path -match '^profile/skills/(?:user-agents|codex-home)/[^/]+/.+$') { return }
-    foreach ($prefix in @('kit/.agents/skills/','kit/.codex/agents/','kit/.codex/hooks/','kit/agents/','kit/core/','kit/docs/','kit/hooks/','kit/scripts/','kit/templates/','kit/tests/')) {
+    if ($Path -match '^profile/toolkits/awesome-design-md/.+$') { return }
+    foreach ($prefix in @('kit/.agents/skills/','kit/.codex/agents/','kit/.codex/hooks/','kit/agents/','kit/core/','kit/docs/','kit/hooks/','kit/scripts/','kit/templates/','kit/tests/','kit/profile-overrides/','kit/marketplaces/')) {
         if ($Path.StartsWith($prefix,[StringComparison]::OrdinalIgnoreCase)) { return }
     }
     throw "Archive path is outside the Kit allowlist: $Path"

@@ -62,22 +62,42 @@ function New-ProfileTestSource($EnvSet) {
 function New-ProfileMockCodex($EnvSet,[string]$LogPath) {
     $mock = Join-Path $EnvSet.bin 'codex.cmd'
     $gh = Join-Path $EnvSet.bin 'gh.cmd'
-    $body = @'
-@echo off
-if not exist "%MOCK_KIT_AGENT%" exit /b 23
-if not exist "%MOCK_USER_SKILL%" exit /b 24
-echo %*>>"%MOCK_CODEX_LOG%"
-if "%MOCK_CODEX_AUTH%"=="1" (
-  echo Not logged in
-  exit /b 1
-)
-if "%MOCK_CODEX_MISSING%"=="1" (
-  echo repository not found
-  exit /b 1
-)
-exit /b 0
-'@
+    $body = '@echo off' + [Environment]::NewLine + '"%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File "%~dp0mock-codex.ps1" %*'
     [IO.File]::WriteAllText($mock,$body)
+    $mockScript = @'
+$ErrorActionPreference='Stop'
+if($args[0] -eq 'plugin' -and $args[1] -eq 'list'){
+    if($env:MOCK_INVENTORY_INVALID -eq '1'){Write-Output '{}';exit 0}
+    Get-Content -LiteralPath $env:MOCK_INVENTORY -Raw
+    exit 0
+}
+if(-not (Test-Path -LiteralPath $env:MOCK_KIT_AGENT)){exit 23}
+if(-not (Test-Path -LiteralPath $env:MOCK_USER_SKILL)){exit 24}
+Add-Content -LiteralPath $env:MOCK_CODEX_LOG -Value ($args -join ' ')
+if($env:MOCK_CODEX_AUTH -eq '1'){Write-Output 'Not logged in';exit 1}
+if($env:MOCK_CODEX_MISSING -eq '1'){Write-Output 'repository not found';exit 1}
+if($args[1] -eq 'add' -and $env:MOCK_CODEX_NO_INSTALL -ne '1'){
+    $known=Get-Content -LiteralPath $env:MOCK_KNOWN_PLUGINS -Raw|ConvertFrom-Json
+    $current=Get-Content -LiteralPath $env:MOCK_INVENTORY -Raw|ConvertFrom-Json
+    $requested=$args[2]
+    $match=@($known.installed|Where-Object{$_.pluginId -ceq $requested})
+    if($match.Count -ne 1){exit 31}
+    $current.installed=@($current.installed|Where-Object{$_.pluginId -cne $match[0].pluginId})+$match
+    $current|ConvertTo-Json -Depth 8|Set-Content -LiteralPath $env:MOCK_INVENTORY -Encoding UTF8
+}
+exit 0
+'@
+    [IO.File]::WriteAllText((Join-Path $EnvSet.bin 'mock-codex.ps1'),$mockScript)
+    $records = @(
+        [pscustomobject]@{name='sample';pluginId='sample@custom';marketplaceName='custom';marketplaceSource=[pscustomobject]@{sourceType='git';source='https://github.com/test-owner/plugins.git'};installed=$true;enabled=$true;installPolicy='AVAILABLE'},
+        [pscustomobject]@{name='built';pluginId='built@openai-bundled';marketplaceName='openai-bundled';marketplaceSource=$null;installed=$true;enabled=$true;installPolicy='AVAILABLE'},
+        [pscustomobject]@{name='figma';pluginId='figma@openai-curated-remote';marketplaceName='openai-curated-remote';marketplaceSource=$null;installed=$true;enabled=$true;installPolicy='AVAILABLE'},
+        [pscustomobject]@{name='pages';pluginId='pages@openai-curated-remote';marketplaceName='openai-curated-remote';marketplaceSource=$null;installed=$true;enabled=$true;installPolicy='INSTALLED_BY_DEFAULT'}
+    )
+    $env:MOCK_KNOWN_PLUGINS=Join-Path $EnvSet.root 'known-plugins.json'
+    $env:MOCK_INVENTORY=Join-Path $EnvSet.root 'inventory.json'
+    [IO.File]::WriteAllText($env:MOCK_KNOWN_PLUGINS,([pscustomobject]@{installed=$records}|ConvertTo-Json -Depth 8))
+    [IO.File]::WriteAllText($env:MOCK_INVENTORY,([pscustomobject]@{installed=@($records|Where-Object{$_.installPolicy -eq 'INSTALLED_BY_DEFAULT'})}|ConvertTo-Json -Depth 8))
     $ghBody = @'
 @echo off
 if "%MOCK_GH_AUTH%"=="1" (
@@ -90,6 +110,8 @@ echo {"tag_name":"%MOCK_GH_RELEASE_TAG%","assets":[{"name":"codex-kit-profile.zi
     $env:MOCK_CODEX_LOG = $LogPath
     $env:MOCK_CODEX_AUTH = '0'
     $env:MOCK_CODEX_MISSING = '0'
+    $env:MOCK_CODEX_NO_INSTALL = '0'
+    $env:MOCK_INVENTORY_INVALID = '0'
     $env:MOCK_GH_AUTH = '0'
     $env:MOCK_GH_SHA256 = $script:archiveHash
     $env:MOCK_GH_RELEASE_TAG = 'profile-20261029'
@@ -144,14 +166,36 @@ function Invoke-ProfileExpectedFailure([scriptblock]$Action,[string]$Needle,[str
 
 try {
     New-Item -ItemType Directory -Path $sandbox -Force | Out-Null
+    $fixtureRepo=Join-Path $sandbox 'kit-source'
+    New-Item -ItemType Directory -Path $fixtureRepo -Force|Out-Null
+    foreach($item in Get-ChildItem -LiteralPath $repo -Force|Where-Object{$_.Name -ne '.git'}){Copy-Item -LiteralPath $item.FullName -Destination $fixtureRepo -Recurse}
+    $repo=$fixtureRepo
+    $exportScript=Join-Path $repo 'scripts/export-profile.ps1'
+    $restoreScript=Join-Path $repo 'scripts/restore-profile.ps1'
     . (Join-Path $repo 'scripts\Profile.Common.ps1')
+    Assert-ProfileTest ((ConvertTo-ProfilePortableText "line1`r`nline2`r`n") -ceq (ConvertTo-ProfilePortableText "line1`nline2`n")) 'portable text is identical across Git checkout newline modes'
     $allowedArchivePath=$false;$unexpectedArchivePathRejected=$false
     try{Assert-ProfileAllowedArchivePath 'kit/scripts/init-project.ps1';$allowedArchivePath=$true}catch{}
     try{Assert-ProfileAllowedArchivePath 'unexpected/payload.exe'}catch{$unexpectedArchivePathRejected=$true}
     Assert-ProfileTest ($allowedArchivePath -and $unexpectedArchivePathRejected) 'archive entry allowlist accepts Kit payloads and rejects unrelated paths'
     $script:originalPath = $env:PATH
+    $script:archiveHash = ''
     $source = Set-ProfileTestEnv 'source'
     $sourceFiles = New-ProfileTestSource $source
+    New-ProfileMockCodex $source (Join-Path $source.root 'codex-cli.log')
+    Copy-Item -LiteralPath $env:MOCK_KNOWN_PLUGINS -Destination $env:MOCK_INVENTORY
+    $sourceInventory=Get-Content -LiteralPath $env:MOCK_INVENTORY -Raw|ConvertFrom-Json
+    $sourceInventory.installed+=@(
+        [pscustomobject]@{name='disabled';marketplaceName='openai-bundled';installed=$true;enabled=$false},
+        [pscustomobject]@{name='available-only';marketplaceName='openai-bundled';installed=$false;enabled=$true}
+    )
+    $sourceInventory|ConvertTo-Json -Depth 8|Set-Content -LiteralPath $env:MOCK_INVENTORY -Encoding UTF8
+    $probeRoot=Split-Path -Parent $sourceFiles.userSkill
+    [IO.File]::WriteAllText((Join-Path $probeRoot 'helper.txt'),'original helper')
+    $probeOverrides=Join-Path $repo 'profile-overrides/skills/user-agents/probe-skill'
+    New-Item -ItemType Directory -Path $probeOverrides -Force|Out-Null
+    [IO.File]::WriteAllText((Join-Path $probeOverrides 'helper.txt'),'portable helper')
+    [IO.File]::WriteAllText((Join-Path $probeOverrides 'bootstrap.txt'),'portable prerequisite instructions')
     $beforeUserHash = (Get-FileHash $sourceFiles.userSkill -Algorithm SHA256).Hash
     $archive = Join-Path $sandbox 'codex-profile.zip'
     & $exportScript -OutputPath $archive
@@ -169,6 +213,8 @@ try {
     $normalized = Read-ProfileZipText $archive 'profile/skills/user-agents/probe-skill/SKILL.md'
     Assert-ProfileTest ($normalized.Contains('$env:USERPROFILE\Documents\work')) 'absolute profile path is normalized'
     Assert-ProfileTest ($normalized.Contains('sealed_token=[REDACTED]') -and -not $normalized.Contains($sourceFiles.urlMarker)) 'sensitive URL token values are removed from packaged Skills'
+    Assert-ProfileTest ((Read-ProfileZipText $archive 'profile/skills/user-agents/probe-skill/helper.txt') -eq 'portable helper' -and (Get-Content -LiteralPath (Join-Path $probeRoot 'helper.txt') -Raw) -eq 'original helper') 'overrides change only packaged files'
+    Assert-ProfileTest ((Read-ProfileZipText $archive 'profile/skills/user-agents/probe-skill/bootstrap.txt') -eq 'portable prerequisite instructions') 'overrides can add a resource to an existing Skill'
     $zip = [IO.Compression.ZipFile]::OpenRead($archive)
     try {
         $containsRawConfig = $false
@@ -196,8 +242,12 @@ try {
     $versionedJson = Read-ProfileZipText $versionedArchive 'profile/profile.json' | ConvertFrom-Json
     Assert-ProfileTest ($versionedJson.release.tag -ceq 'profile-20261029-v2') 'v2 profile release tag is exported'
     $versionedHash = (Get-FileHash $versionedArchive -Algorithm SHA256).Hash.ToLowerInvariant()
-    Assert-ProfileTest (@($profileJson.plugins).Count -eq 2) 'only enabled plugin IDs are included'
-    Assert-ProfileTest (@($profileJson.marketplaces).Count -eq 2 -and @($profileJson.marketplaces | Where-Object { $_.name -eq 'custom' -and $_.type -eq 'git' }).Count -eq 1 -and @($profileJson.marketplaces | Where-Object { $_.name -eq 'openai-bundled' -and $_.type -eq 'builtin' }).Count -eq 1) 'only referenced marketplaces are included with built-ins marked'
+    Assert-ProfileTest (@($profileJson.plugins).Count -eq 4 -and @($profileJson.plugins|Where-Object{$_.id -eq 'figma'}).Count -eq 1) 'live installed plugins absent from config are included'
+    Assert-ProfileTest (@($profileJson.marketplaces).Count -eq 3 -and @($profileJson.marketplaces | Where-Object { $_.name -eq 'custom' -and $_.type -eq 'git' }).Count -eq 1 -and @($profileJson.marketplaces | Where-Object { $_.name -eq 'openai-curated-remote' -and $_.type -eq 'remote' }).Count -eq 1) 'Git, built-in and remote marketplace types are preserved'
+    Assert-ProfileTest (@($profileJson.plugins|Where-Object{$_.id -eq 'pages' -and $_.restoreMethod -eq 'account'}).Count -eq 1) 'default plugins require account verification, not add'
+    Assert-ProfileTest (@($profileJson.plugins|Where-Object{$_.id -in @('disabled','available-only')}).Count -eq 0) 'disabled and uninstalled entries are excluded'
+    $cloudflare=ConvertTo-ProfilePluginManifest @([pscustomobject]@{name='cloudflare';marketplaceName='openai-cloudflare';installPolicy='AVAILABLE';marketplaceSource=[pscustomobject]@{sourceType='local';source='C:\not-portable'}})
+    Assert-ProfileTest ($cloudflare.marketplaces[0].type -eq 'kit' -and $cloudflare.marketplaces[0].source -eq 'marketplaces/openai-cloudflare') 'Cloudflare local catalog maps to a trusted portable Kit catalog'
     Assert-ProfileTest (@($profileJson.preferences | Where-Object { $_.section -eq 'features' -and $_.key -eq 'memories' }).Count -eq 1) 'allowlisted memory preference is included'
     $badSkill = Join-Path $source.user '.agents\skills\secret-probe'
     New-Item -ItemType Directory -Path $badSkill -Force | Out-Null
@@ -210,11 +260,32 @@ try {
     $sourceSkillsRoot = [IO.Path]::GetFullPath((Join-Path $source.user '.agents\skills')).TrimEnd('\') + '\'
     if (-not $badSkillFull.StartsWith($sourceSkillsRoot,[StringComparison]::OrdinalIgnoreCase)) { throw 'Test cleanup escaped source fixture.' }
     Remove-Item -LiteralPath $badSkillFull -Recurse -Force
-    $badConfig = [IO.File]::ReadAllText($sourceFiles.config).Replace('https://github.com/test-owner/plugins.git','https://example.org/test-owner/plugins.git')
-    [IO.File]::WriteAllText($sourceFiles.config,$badConfig)
+    $badInventory = [IO.File]::ReadAllText($env:MOCK_INVENTORY).Replace('https://github.com/test-owner/plugins.git','https://example.org/test-owner/plugins.git')
+    [IO.File]::WriteAllText($env:MOCK_INVENTORY,$badInventory)
     $badUrlArchive = Join-Path $sandbox 'bad-url.zip'
-    Invoke-ProfileExpectedFailure { & $exportScript -OutputPath $badUrlArchive -Apply } 'unsafe marketplace source' ''
+    Invoke-ProfileExpectedFailure { & $exportScript -OutputPath $badUrlArchive -Apply } 'MISSING portable marketplace source' ''
     Assert-ProfileTest (-not (Test-Path $badUrlArchive)) 'unsafe marketplace URL creates no archive'
+    Copy-Item -LiteralPath $env:MOCK_KNOWN_PLUGINS -Destination $env:MOCK_INVENTORY
+    $env:MOCK_INVENTORY_INVALID='1'
+    Invoke-ProfileExpectedFailure { & $exportScript -OutputPath (Join-Path $sandbox 'invalid-inventory.zip') -Apply } 'no installed list' ''
+    $env:MOCK_INVENTORY_INVALID='0'
+    $awesomeRoot=Join-Path $source.user '.agents/skills/awesome-design-md'
+    $pixelRoot=Join-Path $source.user '.agents/skills/pixel-twin-lab'
+    New-Item -ItemType Directory -Path $awesomeRoot,$pixelRoot -Force|Out-Null
+    [IO.File]::WriteAllText((Join-Path $awesomeRoot 'SKILL.md'),'toolkit fixture')
+    [IO.File]::WriteAllText((Join-Path $pixelRoot 'SKILL.md'),'pixel fixture')
+    [IO.File]::WriteAllText((Join-Path $pixelRoot 'requirements.txt'),'Pillow>=10,<12')
+    Invoke-ProfileExpectedFailure { & $exportScript -OutputPath (Join-Path $sandbox 'missing-toolkit.zip') -Apply } 'MISSING awesome-design-md toolkit' ''
+    $toolkitRoot=Join-Path $source.codex 'toolkits/awesome-design-md'
+    New-Item -ItemType Directory -Path $toolkitRoot -Force|Out-Null
+    [IO.File]::WriteAllText((Join-Path $toolkitRoot 'LICENSE'),'MIT fixture')
+    [IO.File]::WriteAllText((Join-Path $toolkitRoot 'index.js'),'fixture toolkit')
+    $extendedArchive=Join-Path $sandbox 'extended-profile.zip'
+    & $exportScript -OutputPath $extendedArchive -ReleaseTag 'profile-20261030-v1' -Apply
+    $extendedHash=Get-ProfileHash $extendedArchive
+    $extendedJson=Read-ProfileZipText $extendedArchive 'profile/profile.json'|ConvertFrom-Json
+    Assert-ProfileTest ($extendedJson.toolkits[0].name -eq 'awesome-design-md' -and $extendedJson.prerequisites[0].modules[0] -eq 'PIL') 'toolkit and fixed Pixel prerequisite are declared'
+    Assert-ProfileTest ((Read-ProfileZipText $extendedArchive 'profile/toolkits/awesome-design-md/LICENSE') -eq 'MIT fixture') 'toolkit license is packaged'
 
     $targetDigestConflict = Set-ProfileTestEnv 'release-digest-conflict'
     New-ProfileMockCodex $targetDigestConflict (Join-Path $targetDigestConflict.root 'codex-cli.log')
@@ -258,6 +329,14 @@ try {
     Assert-ProfileTest ($calls[0] -like 'plugin marketplace add*' -and $calls[1] -like 'plugin add sample@custom*' -and $calls[2] -like 'plugin add built@openai-bundled*') 'marketplace and plugin additions run in order'
     & $restoreScript -ArchivePath $archive -Apply
     Assert-ProfileTest ((Get-Content -LiteralPath $env:MOCK_CODEX_LOG).Count -eq $calls.Count) 'completed restore is idempotent'
+    Remove-Item -LiteralPath $env:MOCK_USER_SKILL
+    & $restoreScript -ArchivePath $archive -Apply
+    Assert-ProfileTest (Test-Path -LiteralPath $env:MOCK_USER_SKILL) 'completed restore repairs a missing profile Skill file'
+    $originalCodexHome=$env:CODEX_HOME
+    $env:CODEX_HOME=Join-Path $target.root 'different-codex'
+    Invoke-ProfileExpectedFailure { & $restoreScript -ArchivePath $archive -Apply } 'restore target roots changed' ''
+    Assert-ProfileTest (-not (Test-Path -LiteralPath $env:CODEX_HOME)) 'different target roots are rejected before writes'
+    $env:CODEX_HOME=$originalCodexHome
     & $restoreScript -RollbackId $state.rollbackId
     Assert-ProfileTest (Test-Path $env:MOCK_USER_SKILL) 'rollback preview keeps managed profile files'
     & $restoreScript -RollbackId $state.rollbackId -Apply
@@ -337,6 +416,35 @@ try {
     & $restoreScript -ArchivePath $archive -Apply
     $resumed = Get-Content -LiteralPath $authStateFile.FullName -Raw | ConvertFrom-Json
     Assert-ProfileTest ($resumed.status -eq 'complete' -and $resumed.kitBackupId -eq $authState.kitBackupId) 'restore resumes after authentication without a second Kit backup'
+
+    $targetFalseSuccess=Set-ProfileTestEnv 'plugin-false-success'
+    New-ProfileMockCodex $targetFalseSuccess (Join-Path $targetFalseSuccess.root 'codex-cli.log')
+    $env:MOCK_CODEX_NO_INSTALL='1'
+    Invoke-ProfileExpectedFailure { & $restoreScript -ArchivePath $archive -Apply } 'NOT VERIFIED' ''
+    $falseStateFile=Get-ChildItem (Join-Path $targetFalseSuccess.local 'CodexKit/profile-restores') -Filter state.json -File -Recurse|Select-Object -First 1
+    $falseState=Get-Content -LiteralPath $falseStateFile.FullName -Raw|ConvertFrom-Json
+    Assert-ProfileTest ($falseState.status -eq 'verification-failed') 'exit zero without installed plugins is not complete'
+    $env:MOCK_CODEX_NO_INSTALL='0'
+    & $restoreScript -ArchivePath $archive -Apply
+    Assert-ProfileTest ((Get-Content -LiteralPath $falseStateFile.FullName -Raw|ConvertFrom-Json).status -eq 'complete') 'unverified plugin commands are retried and checked'
+
+    $targetAccount=Set-ProfileTestEnv 'account-required'
+    New-ProfileMockCodex $targetAccount (Join-Path $targetAccount.root 'codex-cli.log')
+    [IO.File]::WriteAllText($env:MOCK_INVENTORY,'{"installed":[]}')
+    Invoke-ProfileExpectedFailure { & $restoreScript -ArchivePath $archive -Apply } 'ACCOUNT REQUIRED' ''
+    Assert-ProfileTest (-not (Test-Path -LiteralPath $env:MOCK_CODEX_LOG)) 'missing default account plugins do not trigger plugin add'
+
+    $targetExtended=Set-ProfileTestEnv 'toolkit-prerequisite'
+    New-ProfileMockCodex $targetExtended (Join-Path $targetExtended.root 'codex-cli.log')
+    $env:MOCK_GH_RELEASE_TAG='profile-20261030-v1';$env:MOCK_GH_SHA256=$extendedHash
+    Invoke-ProfileExpectedFailure { & $restoreScript -ArchivePath $extendedArchive -Apply } 'PREREQUISITE REQUIRED' ''
+    $extendedStateFile=Get-ChildItem (Join-Path $targetExtended.local 'CodexKit/profile-restores') -Filter state.json -File -Recurse|Select-Object -First 1
+    $extendedState=Get-Content -LiteralPath $extendedStateFile.FullName -Raw|ConvertFrom-Json
+    $restoredToolkit=Join-Path $targetExtended.codex 'toolkits/awesome-design-md/LICENSE'
+    Assert-ProfileTest ((Test-Path -LiteralPath $restoredToolkit) -and $extendedState.status -eq 'prerequisite-required' -and -not (Test-Path -LiteralPath $env:MOCK_CODEX_LOG)) 'toolkit restores but missing Pixel dependencies prevent false completion and plugin install'
+    & $restoreScript -RollbackId $extendedState.rollbackId -Apply
+    Assert-ProfileTest (-not (Test-Path -LiteralPath $restoredToolkit)) 'rollback removes only unchanged restored toolkit files'
+    $env:MOCK_GH_RELEASE_TAG='profile-20261029';$env:MOCK_GH_SHA256=$script:archiveHash
 
     $targetLink = Set-ProfileTestEnv 'reparse-guard'
     New-ProfileMockCodex $targetLink (Join-Path $targetLink.root 'codex-cli.log')

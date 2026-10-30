@@ -137,7 +137,8 @@ function Get-KitSources($Context) {
     $agentsRoot = Join-Path $Context.RepoRoot '.codex\agents'
     $hooksRoot = Join-Path $Context.RepoRoot '.codex\hooks'
     $blockPath = Join-Path $Context.RepoRoot 'core\global-agents-block.md'
-    foreach ($required in @($skillsRoot, $agentsRoot, $hooksRoot, $blockPath)) {
+    $personalPath = Join-Path $Context.RepoRoot 'core\personal-agents.md'
+    foreach ($required in @($skillsRoot, $agentsRoot, $hooksRoot, $blockPath, $personalPath)) {
         Assert-KitNoReparsePointPath $required
         if (-not (Test-Path -LiteralPath $required)) { throw "Required kit source is missing: $required" }
     }
@@ -159,7 +160,7 @@ function Get-KitSources($Context) {
         $target = [System.IO.Path]::GetFullPath((Join-Path (Join-Path $Context.CodexHome 'hooks') $relative))
         $entries.Add([pscustomobject]@{ kind = 'file'; source = $file.FullName; sourceRel = '.codex/hooks/' + ($relative -replace '\\','/'); target = $target; sha256 = Get-FileHashHex $file.FullName })
     }
-    $rawBody = [System.IO.File]::ReadAllText($blockPath)
+    $rawBody = [System.IO.File]::ReadAllText($personalPath).TrimEnd() + [Environment]::NewLine + [Environment]::NewLine + [System.IO.File]::ReadAllText($blockPath)
     if ($rawBody.Contains($script:KitBegin) -or $rawBody.Contains($script:KitEnd)) { throw 'Global AGENTS source must not contain CODEX-KIT markers.' }
     $body = [regex]::Replace($rawBody, '\r?\n', [System.Environment]::NewLine).TrimEnd([char[]]@([char]13,[char]10))
     $nl = [System.Environment]::NewLine

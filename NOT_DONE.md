@@ -1,60 +1,35 @@
-# Что ещё не сделано
+# Remaining validation
 
-Статус документа: 2026-10-29.
+Reviewed: 2026-10-30. Keep this file while the following checks remain open.
 
-## Осталось проверить
+## NOT TESTED in this release
 
-### Маршрутизация задач в новой desktop-сессии
+- Installing all plugins through real marketplaces on a fresh Windows account.
+  Tests use mock CLIs; source inventory is read from the real CLI.
+- Real Codex SessionStart/Stop events and a complete new-desktop-session lifecycle
+  including failed implementation, correction, retest and cleanup.
+- Model-driven onboarding on a real new project. Script tests cover prepared drafts,
+  missing files, preservation and repeat runs.
+- Fresh-machine Pixel Twin dependency downloads/installation and optional browser
+  capture dependencies. Preview and rejection before writes have regression tests.
+- Every action in every packaged Skill/plugin and permissions of external services.
 
-Статус: `PARTIAL`.
+## Explicit boundaries
 
-Smoke-triage трёх примеров: PASS. Простая правка идёт напрямую без ролей; wireframe — через QS и `prototyping`, без frontend/QA; многоэтапная UI/API-задача — QS first, frontend и QA по своим границам, API остаётся у родителя. Это симуляция по правилам Kit, не runtime-вызов Codex. Проверка поведения новой активной desktop-сессии остаётся PARTIAL.
+- Portable personal rules now live in core/personal-agents.md and are installed with
+  routing. Future changes to other global text are not silently exported: review and
+  update this canonical portable source when personal rules change.
+- Raw config, credentials, sessions, history, memory contents and non-pilot user TOML
+  roles are excluded. Separate MCP server registrations need a reviewed setup.
+- Hook registrations and trust are not added automatically. Hook scripts remind about
+  context files; they do not prove context freshness or completed agent work.
+- Python/Node/system tools remain prerequisites. Pixel Twin's bootstrap installs Pillow
+  into a Skill-local environment only with explicit -Apply and an existing Python.
+- Plugin versions come from current sources. Default/account plugins must appear
+  installed and enabled after login; restore does not force-install missing defaults.
+- Rollback preserves installed plugins, marketplaces and dependency environments.
+- No offline signature; binary assets are outside text-only secret guarantees.
 
-### Ожидание, проверка и закрытие субагентов в новой desktop-сессии
-
-Статус: `PARTIAL`.
-
-Правила Kit теперь требуют дождаться всех назначенных специалистов, передать QS diff и evidence, пройти bounded correction/retest при FAIL и завершить task-specific потоки после review, сохраняя TOML-роли. Требования синхронизированы в global router, QS TOML, шаблоне проекта и README. Фактическое выполнение нового цикла после открытия новой desktop-сессии ещё не проверено.
-
-### Реальные события Codex для hooks
-
-Статус: `NOT TESTED`.
-
-Логика `SessionStart` и `Stop` проверена напрямую в изолированной конфигурации на полной и неполной структуре контекста. Подтверждения, что Codex сам вызвал hooks на реальных событиях, нет. Запуск изолированной desktop-сессии здесь недоступен без переноса авторизации; текущие регистрации и файлы пользователя не менялись. При восстановлении Kit копирует скрипты, но не создает и не объединяет `~/.codex/hooks.json`, а также не подтверждает доверие автоматически.
-
-### Обнаружение Skills и агентов в новой desktop-сессии
-
-Статус: `PARTIAL`.
-
-Изолированная конфигурация ранее обнаружила семь Skills и пять TOML-агентов. Текущий `update.ps1 -Apply` установил пять Kit TOML-файлов, и их SHA-256 совпадают с источниками. После обновления `codex debug prompt-input` показывает новый routing/lifecycle block и Skill references, но не перечисляет agent roster. Обнаружение ролей после перезапуска или в новой desktop-сессии остаётся `PARTIAL`.
-
-### Автоматический onboarding реального проекта
-
-Статус: `PARTIAL`.
-
-Первичная маршрутизация запускает `init-project` при отсутствующих контекстных файлах; Skill изучает материалы, готовит черновики с `UNKNOWN` и передает их скрипту, который создает только отсутствующие файлы. Изолированные тесты подтвердили preview, заполненные черновики, `DESIGN.md`, отказ на неполных черновиках, сохранение существующих файлов и повторный запуск. End-to-end генерация контекста моделью Codex не проверялась на проекте; Profnavigator не изменялся.
-
-### Живая установка плагинов
-
-Статус: `NOT TESTED`.
-
-Preview, вход/возобновление, отсутствующий marketplace source, конфликты и откат проверены с mock CLI во временных профилях. Настоящие marketplace-запросы и установку 21 включенного плагина не выполняли. Для приватных источников может потребоваться вход пользователя.
-
-### Доверие к архиву и проверка секретов
-
-Статус: `PARTIAL`.
-
-При `-Apply` архив сравнивается с SHA-256 конкретного asset из приватного GitHub Release до распаковки и изменений. GitHub digest для `profile-20261029` и `profile-20261029-v2` совпал с локальными ZIP: `PASS`. Изолированный Apply и откат v2 с реальными GitHub metadata прошли: `PASS`; восстановлено и удалено 2 775 профильных файлов, пять marketplace-команд и 21 plugin-команда прошли через mock Codex CLI. Legacy release `profile-20261029` сохранён. Живые плагины не устанавливались. Это доверяет GitHub-аккаунту и release metadata, не является офлайн-подписью. Запускай restore только из приватного Git-клона, а ZIP считай данными.
-
-Экспортёр проверяет читаемый текст встроенными эвристиками и удаляет чувствительные значения из URL-параметров. Gitleaks 8.30.1 текущего исходного дерева и v2 ZIP: `PASS`, 0 findings; archive scan depth — 3. Бинарные ресурсы Skills включены и не могут быть гарантированно очищены текстовым сканером; их содержимое остаётся остаточным риском.
-
-Профильные PowerShell-тесты прошли: 65 assertions, включая archive allowlist/size guards, legacy и versioned release tags, malformed tag rejection, GitHub digest mismatch, запрос GH/Codex авторизации, missing source/resume, atomic writes, конфликты и rollback. Неизменённый исходный config.toml восстанавливается byte-for-byte; если файл редактировали после установки, удаляются только Kit-настройки и сохраняется остальной текст.
-
-## Ограничения восстановления
-
-- ZIP переносит Kit, Skills, пять Kit-агентов, включенные plugin IDs, GitHub marketplace URLs и allowlisted preferences. Это не полный бэкап Windows/Codex.
-- Глобальные hook registrations, пользовательский `~/.codex/AGENTS.md`, пользовательские TOML-агенты, оригинальный `config.toml`, локальные memories, history, cookies, session data и токены не включаются.
-- Плагины и marketplace-каталоги не удаляются при откате автоматически.
-- GitHub marketplace URL ограничены HTTPS источниками `github.com`; неизвестный или отсутствующий источник требует исправления вручную.
-
-Проверки помечай `PASS`, `FAIL`, `PARTIAL` или `NOT TESTED` только по фактическим результатам.
+Audit fixes are tracked in docs/audit-resolution.md. Keep PASS for observed checks,
+FAIL for reproduced defects and PARTIAL/NOT TESTED for remaining behavior. The release
+title “Финал” does not override these limits.
