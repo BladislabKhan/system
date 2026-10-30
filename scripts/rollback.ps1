@@ -7,7 +7,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-. (Join-Path $PSScriptRoot 'Kit.Common.ps1')
+. (Join-Path $PSScriptRoot 'lib/Kit.Common.ps1')
 $context = Get-KitContext
 $backupDir = Join-Path (Join-Path $context.StateRoot 'backups') $BackupId
 $snapshotPath = Join-Path $backupDir 'snapshot.json'

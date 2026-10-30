@@ -2,7 +2,7 @@
 param([switch]$Apply)
 
 $ErrorActionPreference = 'Stop'
-. (Join-Path $PSScriptRoot 'Kit.Common.ps1')
+. (Join-Path $PSScriptRoot 'lib/Kit.Common.ps1')
 $context = Get-KitContext
 $plan = New-InstallPlan $context
 Show-InstallPlan $plan

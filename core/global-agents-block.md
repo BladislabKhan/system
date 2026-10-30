@@ -1,14 +1,6 @@
 ## Codex Kit routing
 
-- After explicitly authorized initial environment setup and actual verification, save readiness with the trusted Kit's `scripts/check-environment.ps1 -Refresh -Save` outside repositories. Clone-only/instructions-only requests do not authorize this write. Later tasks reuse readiness and the current tool catalogue with targeted refresh when needed.
-
-- Resolve three separate scopes before acting: canonical Kit source, global environment, target project. Project use treats the canonical source as read-only; it does not authorize Kit commits/pushes/releases/tags or global changes. Current maintenance authorization is task-specific, never permanent.
-- Instructions-only transfers use only necessary project guidance/context, preserving existing decisions; no Skills collection, plugins, installers or environment ZIP. Prefer selective retrieval and reuse installed tools.
-- An explicit full-environment restoration request authorizes its Kit components after automatic preflight, backup and actual-result checks, not unrelated runtimes. A reported OS reinstall alone invalidates environment recall but does not authorize installation. Reuse machine/profile-bound readiness outside repositories; refresh on relevant changes, never use it to bypass restore verification.
-
-- Cloning is source acquisition, not installation consent or automatic onboarding. Use relevant already installed Skills/plugins directly; downloads, installs and updates require an explicit request covering those actions. Do not run profile restore or bootstrap merely because this Kit was cloned.
 - If the request explicitly combines cloning with project implementation or context preparation, complete that additional authorized work; clone-only limits do not cancel it. Installation still requires its own explicit authorization.
-- Before claiming completion, verify each requested outcome against the final files or runtime, including destinations, removed paths and affected links. Fix and recheck omissions within scope; plans, exit codes and agent reports alone are not completion evidence. Report unverified required outcomes as PARTIAL/BLOCKED/NOT TESTED, never overall PASS.
 
 - Identify the active project root and use that project's `AGENTS.md` and context; never mix facts across projects.
 - Follow the global file-operation contract: supported file tools are sufficient for authorized edits, VS Code is optional, and existing task authorization must not be requested again. Distinguish technical tool failure from policy denial; never route a denied operation through another mechanism.

@@ -1,0 +1,11 @@
+# Local credentials are never toolkit inputs.
+.env
+.env.*
+!.env.example
+# Interrupted atomic writes used by the toolkit.
+*.tmp-*
+*.old-*
+.codexkit-*.tmp
+*.codex-kit-*.tmp
+# Known PowerShell cache from the pre-isolation test run; never a Kit component.
+/Microsoft/Windows/PowerShell/ModuleAnalysisCache

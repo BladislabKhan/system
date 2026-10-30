@@ -1,12 +1,12 @@
 $ErrorActionPreference = 'Stop'
 $repo = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
-. (Join-Path $repo 'scripts\Kit.Common.ps1')
+. (Join-Path $repo 'scripts\lib\Kit.Common.ps1')
 $ctx = Get-KitContext
 $entries = @(Get-KitSources $ctx)
 $block = @($entries | Where-Object kind -eq 'block')[0].content
 if ($block -notmatch 'Never launch visible' -or $block -notmatch 'Chisle' -or $block -notmatch 'Codex Kit routing') { throw 'Personal instructions or routing missing from managed block.' }
-$rootRules = [IO.File]::ReadAllText((Join-Path $repo 'AGENTS.md'))
-if ($rootRules -notmatch 'VS Code and desktop UI are optional' -or $rootRules -notmatch 'policy denial must not be bypassed') { throw 'Repository file-tool contract is missing.' }
+$rootRules = [IO.File]::ReadAllText((Join-Path $repo 'AGENTS.md')) + [IO.File]::ReadAllText((Join-Path $repo 'core/shared-agents.md')) + [IO.File]::ReadAllText((Join-Path $repo 'core/personal-agents.md'))
+if ($rootRules -notmatch 'VS Code and desktop UI are optional' -or $rootRules -notmatch 'blocked by policy') { throw 'Repository file-tool contract is missing.' }
 $rules = [IO.File]::ReadAllText((Join-Path $repo 'templates\project\AGENTS.md'))
 foreach ($rule in @('staged diff','unrelated changes','dist/','visual mockup','read-only')) {
     if ($rules -notmatch [regex]::Escape($rule)) { throw "Missing restored project rule: $rule" }
@@ -28,7 +28,7 @@ foreach ($instruction in @($rootRules, $block, $rules)) {
 }
 try {
     New-Item -ItemType Directory -Path (Join-Path $temp 'scripts') -Force | Out-Null
-    Copy-Item -LiteralPath (Join-Path $repo 'profile-overrides\skills\user-agents\pixel-twin-lab\bootstrap.ps1') -Destination $temp
+    Copy-Item -LiteralPath (Join-Path $repo 'integrations\profile-overrides\skills\user-agents\pixel-twin-lab\bootstrap.ps1') -Destination $temp
     [IO.File]::WriteAllText((Join-Path $temp 'scripts\requirements.txt'), 'Pillow>=10,<12')
     & (Join-Path $temp 'bootstrap.ps1')
     if (Test-Path -LiteralPath (Join-Path $temp '.venv')) { throw 'Bootstrap preview wrote an environment.' }

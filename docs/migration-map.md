@@ -49,3 +49,30 @@ No project-specific facts are added to the reusable templates.
   imported profiles remain recoverable from the baseline Git history.
 - Updating the canonical repository does not rewrite project-local Kit copies,
   installed instructions, external notes or platform permissions.
+
+## System: canonical sources and standalone outputs
+
+| Responsibility | Canonical source | Consumer / verification |
+|---|---|---|
+| Three scopes, clone-only, selective transfer, explicit install authority, readiness invalidation, observable completion | `core/shared-agents.md` | Root AGENTS references it; installer composes it into the global block; project template embeds its generated section |
+| Autonomy, browser/project isolation, file operations and policy-denial protection | `core/personal-agents.md` | Installer composes these standalone rules; project template retains the necessary project-specific safety contract |
+| Context routing, QS-first selection and bounded review/rework | `core/global-agents-block.md` | Global managed block; project template carries its independently usable project workflow |
+| Staged diff, unrelated changes, deployment before dist ignore, mockup-only boundaries | `templates/project/AGENTS.md` | Selectively transferable standalone template; portability test checks explicit obligations |
+| Active role behavior | `.codex/agents/*.toml` | Five installed roles; `docs/roles/profiles/` is reference material, not automatic registration |
+| Kit component composition | `kit.manifest.json` | Installer/exporter; distinct from each ZIP integrity manifest |
+
+`templates/project/AGENTS.md` is intentionally standalone. Its region between
+`SYSTEM-SHARED` markers is generated from `core/shared-agents.md`; edit the canonical
+source and run `scripts/sync-instructions.ps1 -Apply`, then `-Check`. This is necessary
+output duplication, not a second source. CI checks equality. No installed instructions
+or copied project guidance require access to the original working copy.
+
+The router no longer repeats the shared scope/completion paragraphs; it is installed
+with shared and personal rules. Root AGENTS reads those canonical sources in this
+repository. Skills retain their narrow safety reminders because they can be invoked
+independently; blindly deleting those reminders would weaken their contract.
+
+Moved reference roles to `docs/roles/`, the historical release report to `docs/releases/`,
+and current context/limits to `docs/status/`. Historical report contents and Git history
+retain the old name. `CODEX-KIT` managed markers, `CodexKit` state/backup directories,
+profile tags, and the canonical local folder remain stable for compatibility.

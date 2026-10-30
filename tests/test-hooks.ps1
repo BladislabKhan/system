@@ -35,7 +35,7 @@ try {
     $fixtureHooks = Join-Path $testRoot '.codex\hooks'
     New-Item -ItemType Directory -Path $fixtureHooks -Force | Out-Null
     foreach ($name in @('session-start.ps1','stop-check.ps1')) { Copy-Item -LiteralPath (Join-Path $repoRoot ('.codex\hooks\' + $name)) -Destination (Join-Path $fixtureHooks $name) }
-    $registration = Get-Content -LiteralPath (Join-Path $repoRoot 'hooks\hooks.json') -Raw | ConvertFrom-Json
+    $registration = Get-Content -LiteralPath (Join-Path $repoRoot 'examples\hooks\hooks.json') -Raw | ConvertFrom-Json
     Assert-True (@($registration.hooks.PSObject.Properties).Count -eq 2) 'Unexpected hook event registration.'
     $commands = @{}
     foreach ($eventName in @('SessionStart','Stop')) {

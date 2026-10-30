@@ -1,4 +1,4 @@
-# Remaining validation
+# System — remaining validation
 
 Reviewed: 2026-10-30. Keep this file while the following checks remain open.
 
@@ -29,7 +29,7 @@ Reviewed: 2026-10-30. Keep this file while the following checks remain open.
   external notes. An existing editor-only rule stays active in its own copy until an
   authorized update; a note linking a removed release may need its link updated.
 
-- Portable personal rules now live in core/personal-agents.md and are installed with
+- Portable shared and personal rules live in core/shared-agents.md and core/personal-agents.md and are installed with
   routing. Future changes to other global text are not silently exported: review and
   update this canonical portable source when personal rules change.
 - Raw config, credentials, sessions, history, memory contents and non-pilot user TOML
@@ -43,9 +43,10 @@ Reviewed: 2026-10-30. Keep this file while the following checks remain open.
 - Rollback preserves installed plugins, marketplaces and dependency environments.
 - No offline signature; binary assets are outside text-only secret guarantees.
 
-Audit fixes are tracked in docs/FINAL-03.md. Keep PASS for observed checks,
-FAIL for reproduced defects and PARTIAL/NOT TESTED for remaining behavior. The release
-title “Финал 03” does not override these limits.
+Historical audit fixes are tracked in docs/releases/FINAL-03.md; current reorganization evidence is in docs/releases/SYSTEM-01.md. Keep PASS for observed checks,
+FAIL for reproduced defects and PARTIAL/NOT TESTED for remaining behavior. A release title does not override these limits.
+
+- Full application of the real legacy profile archive with all external plugins is NOT TESTED. The legacy installed Kit upgrade/rollback fixture passes. Cross-version archive application through a different trusted checkout is intentionally rejected. Legacy v4 preview left empty state directories; current restore preview fixes this with a regression check.
 
 - Readiness is advisory: file/directory metadata detects some changes, not every
   upstream/account change. Explicit component changes/errors require refresh; session

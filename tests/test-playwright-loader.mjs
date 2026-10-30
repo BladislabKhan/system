@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { launchChromium } from '../profile-overrides/skills/codex-home/web-clone/scripts/lib/playwright-loader.mjs';
+import { launchChromium } from '../integrations/profile-overrides/skills/codex-home/web-clone/scripts/lib/playwright-loader.mjs';
 let calls = 0;
 const result = await launchChromium({ launch: async options => {
   calls++;

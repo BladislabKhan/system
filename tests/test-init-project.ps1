@@ -8,9 +8,10 @@ New-Item -ItemType Directory -Path $testRoot -Force | Out-Null
 $originalEnvironment = @{}
 foreach ($key in @('USERPROFILE','CODEX_HOME','LOCALAPPDATA','TEMP','TMP')) { $originalEnvironment[$key] = [Environment]::GetEnvironmentVariable($key, 'Process') }
 $fixtureKit = Join-Path $testRoot 'kit'
-New-Item -ItemType Directory -Path (Join-Path $fixtureKit 'scripts') -Force | Out-Null
+New-Item -ItemType Directory -Path (Join-Path $fixtureKit 'scripts/lib') -Force | Out-Null
 Copy-Item -LiteralPath $scriptPath -Destination (Join-Path $fixtureKit 'scripts\init-project.ps1')
-Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\scripts\Kit.Common.ps1') -Destination (Join-Path $fixtureKit 'scripts\Kit.Common.ps1')
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\scripts\lib\Kit.Common.ps1') -Destination (Join-Path $fixtureKit 'scripts\lib\Kit.Common.ps1')
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\scripts\lib\Manifest.Common.ps1') -Destination (Join-Path $fixtureKit 'scripts\lib\Manifest.Common.ps1')
 New-Item -ItemType Directory -Path (Join-Path $fixtureKit 'templates') -Force | Out-Null
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\templates\project') -Destination (Join-Path $fixtureKit 'templates\project') -Recurse
 $scriptPath = Join-Path $fixtureKit 'scripts\init-project.ps1'

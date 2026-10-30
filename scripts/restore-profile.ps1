@@ -5,7 +5,7 @@ param(
     [switch]$Apply
 )
 $ErrorActionPreference = 'Stop'
-. (Join-Path $PSScriptRoot 'Environment.Common.ps1')
+. (Join-Path $PSScriptRoot 'lib/Environment.Common.ps1')
 $ctx = Get-ProfileContext
 
 function Invoke-ProfileKitScript([string]$Path,[string[]]$Arguments) {
@@ -130,7 +130,7 @@ function Get-ProfilePreferencePlan([string]$Path,[object[]]$Preferences) {
 }
 function Get-ProfileDestinations([string]$Root,$Data) {
     if($Data.schemaVersion -ne 1 -or $null -eq $Data.skills -or $null -eq $Data.preferences -or $null -eq $Data.plugins -or $null -eq $Data.marketplaces){throw 'Profile payload is invalid.'}
-    if($Data.release.owner -cne 'BladislabKhan' -or $Data.release.repository -cne 'codex-kit' -or [string]$Data.release.tag -cnotmatch '^profile-\d{8}(?:-v[1-9]\d*)?$' -or $Data.release.asset -cne 'codex-kit-profile.zip'){throw 'Profile release provenance metadata is invalid.'}
+    if($Data.release.owner -cne 'BladislabKhan' -or $Data.release.repository -cnotin @('codex-kit','system') -or [string]$Data.release.tag -cnotmatch '^profile-\d{8}(?:-v[1-9]\d*)?$' -or $Data.release.asset -cne 'codex-kit-profile.zip'){throw 'Profile release provenance metadata is invalid.'}
     $declared=@{}
     foreach($s in @($Data.skills)){
         if($s.root -notin @('user-agents','codex-home') -or [string]$s.name -notmatch '^[A-Za-z0-9._-]+$' -or $s.name -in @('.','..')){throw 'Profile skill declaration is invalid.'}
@@ -201,7 +201,19 @@ function Assert-ProfileKitMatchesCheckout($Manifest,[string]$ExtractedRoot) {
 function Assert-ProfileTrustedRelease($Release,[string]$ArchiveHash) {
     $gh=Get-Command gh -ErrorAction SilentlyContinue
     if($null -eq $gh){throw "AUTH REQUIRED: install GitHub CLI and run 'gh auth login' before applying this private release."}
-    $endpoint='repos/'+[string]$Release.owner+'/'+[string]$Release.repository+'/releases/tags/'+[string]$Release.tag
+        # Legacy metadata is accepted only for this unchanged GitHub repository identity.
+    try { $identityOutput = @(& $gh.Source api 'repos/BladislabKhan/system' 2>&1) }
+    catch {
+        if ($_.Exception.Message -match '(?i)authenticat|not logged in|login|credential|unauthorized|forbidden') { throw "AUTH REQUIRED: run 'gh auth login', then repeat restore." }
+        throw 'Repository identity could not be verified; no profile changes were made.'
+    }
+    if ($LASTEXITCODE -ne 0) {
+        if (($identityOutput -join ' ') -match '(?i)authenticat|not logged in|login|credential|unauthorized|forbidden') { throw "AUTH REQUIRED: run 'gh auth login', then repeat restore." }
+        throw 'Repository identity could not be verified; no profile changes were made.'
+    }
+    try { $identity = $identityOutput -join [Environment]::NewLine | ConvertFrom-Json } catch { throw 'Invalid repository identity response.' }
+    if ($identity.id -ne 1438133783 -or $identity.full_name -cne 'BladislabKhan/system') { throw 'Repository identity mismatch; no profile changes were made.' }
+    $endpoint='repos/BladislabKhan/system/releases/tags/'+[string]$Release.tag
     $output=@()
     try{$output=@(& $gh.Source api $endpoint 2>&1)}catch{if($_.Exception.Message -match '(?i)authenticat|not logged in|log in|login|credential|unauthorized|forbidden'){throw "AUTH REQUIRED: run 'gh auth login', then repeat restore with -ArchivePath and -Apply."};throw 'Release provenance could not be verified; no profile changes were made.'}
     if($LASTEXITCODE -ne 0){$message=($output|ForEach-Object{[string]$_}) -join ' ';if($message -match '(?i)authenticat|not logged in|log in|login|credential|unauthorized|forbidden'){throw "AUTH REQUIRED: run 'gh auth login', then repeat restore with -ArchivePath and -Apply."};throw 'Trusted GitHub release metadata could not be read; no profile changes were made.'}
@@ -224,7 +236,7 @@ function Invoke-ProfilePluginRestore($State,$Data) {
         $out=@()
         $source=[string]$m.source
         if($m.type -eq 'kit'){
-            $source=Join-Path $ctx.RepoRoot 'marketplaces/openai-cloudflare'
+            $source=Join-Path $ctx.RepoRoot 'integrations/marketplaces/openai-cloudflare'
             $marketManifest=Join-Path $source '.agents/plugins/marketplace.json'
             Assert-ProfileNoReparsePath $marketManifest
             if(-not (Test-Path -LiteralPath $marketManifest -PathType Leaf)){throw 'MISSING trusted Kit Cloudflare marketplace.'}
@@ -362,7 +374,7 @@ try{
         try{$archiveData=$profileReader.ReadToEnd()|ConvertFrom-Json}finally{$profileReader.Dispose()}
     }finally{$archiveZip.Dispose()}
 }finally{$archiveStream.Dispose()}
-if($archiveData.schemaVersion -ne 1 -or $archiveData.release.owner -cne 'BladislabKhan' -or $archiveData.release.repository -cne 'codex-kit' -or [string]$archiveData.release.tag -cnotmatch '^profile-\d{8}(?:-v[1-9]\d*)?$' -or $archiveData.release.asset -cne 'codex-kit-profile.zip'){throw 'Profile release provenance metadata is invalid.'}
+if($archiveData.schemaVersion -ne 1 -or $archiveData.release.owner -cne 'BladislabKhan' -or $archiveData.release.repository -cnotin @('codex-kit','system') -or [string]$archiveData.release.tag -cnotmatch '^profile-\d{8}(?:-v[1-9]\d*)?$' -or $archiveData.release.asset -cne 'codex-kit-profile.zip'){throw 'Profile release provenance metadata is invalid.'}
 if($Apply){Assert-ProfileTrustedRelease $archiveData.release $archiveHash}
 $stateRoot=Join-Path $ctx.StateRoot 'profile-restores'
 $existing=$null
@@ -373,13 +385,13 @@ if($Apply -and (Test-Path -LiteralPath $stateRoot -PathType Container)){
         if($completed.archiveSha256 -eq $archiveHash -and $completed.status -ne 'rollback-complete'){Assert-ProfileStateTargets $completed;$existing=$completed;break}
     }
 }
-$stage=Join-Path $ctx.StateRoot ('restore-staging\'+[guid]::NewGuid().ToString('N'));$extract=Join-Path $stage 'extracted'
+$stage=Join-Path ([IO.Path]::GetTempPath()) ('CodexKitRestore-'+[guid]::NewGuid().ToString('N'));$extract=Join-Path $stage 'extracted'
 Assert-ProfileNoReparsePath $stage
 try{
     New-Item -ItemType Directory -Path $stage -Force|Out-Null
     Expand-ProfileArchiveSafe $archive $extract $manifest
     $kitRoot=Join-Path $extract 'kit';$kitInstall=Join-Path $ctx.RepoRoot 'scripts/install.ps1'
-    if(-not (Test-Path -LiteralPath $kitInstall -PathType Leaf) -or -not (Test-Path -LiteralPath (Join-Path $kitRoot 'scripts/Kit.Common.ps1') -PathType Leaf)){throw 'Trusted checkout or archive is missing required Kit files.'}
+    if(-not (Test-Path -LiteralPath $kitInstall -PathType Leaf) -or -not (Test-Path -LiteralPath (Join-Path $kitRoot 'scripts/lib/Kit.Common.ps1') -PathType Leaf)){throw 'Trusted checkout or archive is missing required Kit files. Legacy archives require their matching trusted tagged checkout; cross-version Kit sources are not interchangeable.'}
     Assert-ProfileKitMatchesCheckout $manifest $kitRoot
     $data=$archiveData
     Write-Host ('Target profile: '+$ctx.Profile+'; CODEX_HOME: '+$ctx.CodexHome)

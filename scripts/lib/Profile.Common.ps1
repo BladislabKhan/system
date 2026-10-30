@@ -2,7 +2,7 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 Add-Type -AssemblyName System.IO.Compression
-$script:ProfilePilotAgents = @('project-analyst','quality-supervisor','frontend-engineer','qa-engineer','workflow-engineer')
+. (Join-Path $PSScriptRoot 'Manifest.Common.ps1')
 $script:ProfileBuiltinMarketplaces = @('openai-bundled','openai-primary-runtime','openai-curated','openai-cloudflare')
 
 function Get-ProfileContext {
@@ -13,7 +13,7 @@ function Get-ProfileContext {
     $local = $env:LOCALAPPDATA
     if ([string]::IsNullOrWhiteSpace($local)) { throw 'LOCALAPPDATA is not set.' }
     [pscustomobject]@{
-        RepoRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
+        RepoRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..'))
         Profile = [IO.Path]::GetFullPath($profile)
         CodexHome = [IO.Path]::GetFullPath($codex)
         AgentsSkills = [IO.Path]::GetFullPath((Join-Path $profile '.agents\skills'))
@@ -298,17 +298,24 @@ function Assert-ProfileArchivePath([string]$Path) {
     if (@($parts | Where-Object { $_ -eq '' -or $_ -eq '.' -or $_ -eq '..' -or $_ -match ':' }).Count -gt 0) { throw "Unsafe archive path: $Path" }
 }
 
-function Assert-ProfileAllowedArchivePath([string]$Path) {
-    if ($Path -in @('manifest.json','profile/profile.json','kit/AGENTS.md','kit/CONTEXT.md','kit/NOT_DONE.md','kit/README.md')) { return }
+function Assert-ProfileAllowedArchivePath([string]$Path,$Sources=$null) {
+    if ($null -eq $Sources) { $Sources = (Read-KitComponentManifest (Get-ProfileContext).RepoRoot).sources }
+    foreach ($source in $Sources) {
+        $prefix = 'kit/'+$source.path
+        if (($source.type -eq 'file' -and $Path -ceq $prefix) -or ($source.type -eq 'directory' -and $Path.StartsWith($prefix+'/',[StringComparison]::Ordinal))) { return }
+    }
+    # Preserve recognition of old ZIPs; application still requires a matching trusted checkout.
+    if ($Path -in @('manifest.json','profile/profile.json','kit/AGENTS.md','kit/CONTEXT.md','kit/NOT_DONE.md','kit/README.md','kit/kit.manifest.json','kit/.gitignore','kit/.editorconfig')) { return }
     if ($Path -match '^profile/skills/(?:user-agents|codex-home)/[^/]+/.+$') { return }
     if ($Path -match '^profile/toolkits/awesome-design-md/.+$') { return }
-    foreach ($prefix in @('kit/.agents/skills/','kit/.codex/agents/','kit/.codex/hooks/','kit/agents/','kit/core/','kit/docs/','kit/hooks/','kit/scripts/','kit/templates/','kit/tests/','kit/profile-overrides/','kit/marketplaces/')) {
+    foreach ($prefix in @('kit/.github/','kit/integrations/','kit/examples/','kit/.agents/skills/','kit/.codex/agents/','kit/.codex/hooks/','kit/agents/','kit/core/','kit/docs/','kit/hooks/','kit/scripts/','kit/templates/','kit/tests/','kit/profile-overrides/','kit/marketplaces/')) {
         if ($Path.StartsWith($prefix,[StringComparison]::OrdinalIgnoreCase)) { return }
     }
     throw "Archive path is outside the Kit allowlist: $Path"
 }
 
 function Assert-ProfileArchiveManifest([string]$Archive) {
+    $sources = (Read-KitComponentManifest (Get-ProfileContext).RepoRoot).sources
     $entries = @{}
     $stream = [IO.File]::OpenRead($Archive)
     try {
@@ -319,7 +326,7 @@ function Assert-ProfileArchiveManifest([string]$Archive) {
             foreach ($entry in $zip.Entries) {
                 if ($entry.FullName.EndsWith('/')) { continue }
                 Assert-ProfileArchivePath $entry.FullName
-                Assert-ProfileAllowedArchivePath $entry.FullName
+                Assert-ProfileAllowedArchivePath $entry.FullName $sources
                 if ([int64]$entry.Length -gt 67108864) { throw "Archive entry exceeds the 64 MiB limit: $($entry.FullName)" }
                 if ($entry.FullName -in @('manifest.json','profile/profile.json') -and [int64]$entry.Length -gt 4194304) { throw "Archive metadata exceeds the 4 MiB limit: $($entry.FullName)" }
                 $totalLength += [int64]$entry.Length

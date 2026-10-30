@@ -7,7 +7,7 @@ param(
     [switch]$Json
 )
 $ErrorActionPreference='Stop'
-. (Join-Path $PSScriptRoot 'Environment.Common.ps1')
+. (Join-Path $PSScriptRoot 'lib/Environment.Common.ps1')
 $ctx=Get-ProfileContext
 $cachePath=Join-Path $ctx.StateRoot 'environment/readiness.json'
 Assert-EnvironmentCachePath $ctx $cachePath

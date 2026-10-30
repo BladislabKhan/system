@@ -12,7 +12,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-. (Join-Path $PSScriptRoot 'Kit.Common.ps1')
+. (Join-Path $PSScriptRoot 'lib/Kit.Common.ps1')
 function Read-ProjectText([string]$Path) {
     $bytes = [System.IO.File]::ReadAllBytes($Path)
     $encoding = New-Object System.Text.UTF8Encoding($false, $true)

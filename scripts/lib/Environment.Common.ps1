@@ -1,7 +1,13 @@
 # Read-only probes; saving the advisory cache is a separate explicit operation.
 . (Join-Path $PSScriptRoot 'Profile.Common.ps1')
+$componentRoot = (Get-ProfileContext).RepoRoot
+Assert-ProfileNoReparsePath (Join-Path $componentRoot 'kit.manifest.json')
+$components = Read-KitComponentManifest $componentRoot
+$agentComponent = @($components.sources | Where-Object { $_.PSObject.Properties['install'] -and $_.install -ceq 'agents' })[0]
+$skillComponent = @($components.sources | Where-Object { $_.PSObject.Properties['install'] -and $_.install -ceq 'skills' })[0]
+$script:ProfilePilotAgents = @(Get-ChildItem -LiteralPath (Join-Path $componentRoot $agentComponent.path) -Filter '*.toml' -File | ForEach-Object BaseName)
 $script:EnvironmentComponents = @('plugins','core','pixel-twin-lab','awesome-design-md')
-$script:EnvironmentCoreSkills = @('init-project','context-sync','finish-task','clean-code','modular-development','prototyping','site-performance')
+$script:EnvironmentCoreSkills = @(Get-ChildItem -LiteralPath (Join-Path $componentRoot $skillComponent.path) -Directory | ForEach-Object Name)
 
 function Get-EnvironmentIdentity($Context) {
     $machine = [Environment]::MachineName

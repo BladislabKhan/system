@@ -48,7 +48,7 @@ Clone-only означает только получение исходников
 
 ## Особенность текущего Codex
 
-Kit содержит пять пилотных TOML-профилей в .codex/agents: project-analyst, quality-supervisor, frontend-engineer, qa-engineer и workflow-engineer. Их обнаружение в активной Codex-сессии проверяй отдельно; наличие файла не доказывает установку и доступность роли. Markdown-профили в agents/profiles остаются библиотекой role prompts; каталог .cursor/agents не является механизмом регистрации этих Codex TOML-агентов. Переносимый override create-subagent в Kit использует Codex TOML.
+Kit содержит пять пилотных TOML-профилей в .codex/agents: project-analyst, quality-supervisor, frontend-engineer, qa-engineer и workflow-engineer. Их обнаружение в активной Codex-сессии проверяй отдельно; наличие файла не доказывает установку и доступность роли. Markdown-профили в docs/roles/profiles остаются библиотекой role prompts; каталог .cursor/agents не является механизмом регистрации этих Codex TOML-агентов. Переносимый override create-subagent в Kit использует Codex TOML.
 
 ## Результат
 

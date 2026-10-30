@@ -1,8 +1,9 @@
 # Project instructions
 
+<!-- SYSTEM-SHARED:BEGIN -->
 ## Three independent scopes
 
-Distinguish the canonical Codex Kit source, the user's global Codex environment, and the target project. Authorization for one scope does not authorize changes to the other two. When using Kit to configure a project, treat the canonical source as read-only. Clone/download/project-setup requests do not authorize Kit edits, commits, pushes, releases, tags, branches or repository settings. Report Kit defects separately. Explicit maintenance authorization applies only to its current task and must not become standing permission.
+Distinguish the canonical System source, the user's global Codex environment, and the target project. Authorization for one scope does not authorize changes to the other two. When using Kit to configure a project, treat the canonical source as read-only. Clone/download/project-setup requests do not authorize Kit edits, commits, pushes, releases, tags, branches or repository settings. Report Kit defects separately. Explicit maintenance authorization applies only to its current task and must not become standing permission.
 
 For instructions-only requests transfer only the necessary project AGENTS.md and context documents (PROJECT, ARCHITECTURE, DECISIONS, TASKS, optionally DESIGN). Prefer selective retrieval; do not download the environment ZIP or copy Skills, plugins, installers or global settings into a project. Preserve existing decisions, add only missing facts and merge compatible instructions with evidence; never import another project's facts.
 
@@ -23,6 +24,7 @@ Use already installed and available Skills/plugins directly when relevant to the
 Before implementation, derive observable acceptance criteria from the request. Verify the final state, not just commands or intentions: reread written files; inspect destination and source after moves; confirm absence after deletion; check relevant consumers and links after reorganization. For UI work verify the actual rendered result when applicable. A plan, successful exit code or subagent report is not proof of completion.
 
 Maintain requirement-to-evidence coverage without creating unnecessary reports. Correct failures within the authorized scope and rerun affected checks before returning the result. Do not make the user rediscover omissions through repeated requests. Report only observed changes as completed; distinguish PASS, PARTIAL, FAIL, BLOCKED and NOT TESTED. If a required criterion is unverified, do not call the whole task done. Never promise a flawless first attempt or fabricate progress.
+<!-- SYSTEM-SHARED:END -->
 
 ## Start and evidence
 

@@ -3,7 +3,7 @@ param()
 $ErrorActionPreference='Stop'
 $repo=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..'))
 $scriptPath=Join-Path $repo 'scripts/check-environment.ps1'
-. (Join-Path $repo 'scripts/Environment.Common.ps1')
+. (Join-Path $repo 'scripts/lib/Environment.Common.ps1')
 $sandbox=Join-Path $env:TEMP ('CodexKitEnvironmentTest-'+[guid]::NewGuid().ToString('N'))
 $original=@{}; foreach($key in @('USERPROFILE','CODEX_HOME','LOCALAPPDATA','PATH','ENV_TEST_LOG','ENV_TEST_INVENTORY')){$original[$key]=[Environment]::GetEnvironmentVariable($key)}
 $passed=0

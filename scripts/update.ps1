@@ -2,7 +2,7 @@
 param([switch]$Apply)
 
 $ErrorActionPreference = 'Stop'
-. (Join-Path $PSScriptRoot 'Kit.Common.ps1')
+. (Join-Path $PSScriptRoot 'lib/Kit.Common.ps1')
 $context = Get-KitContext
 $plan = New-InstallPlan $context
 Show-InstallPlan $plan
@@ -17,7 +17,7 @@ if ($dirty.Count -gt 0) { throw 'Kit checkout has local changes. Commit or prese
 $origin = git -C $context.RepoRoot remote get-url origin 2>$null
 $originUrl = ($origin | Out-String).Trim()
 if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($originUrl)) { throw 'GitHub origin is not configured; update stopped.' }
-if (-not (Test-KitExpectedOrigin $originUrl)) { throw 'Origin must be the exact HTTPS BladislabKhan/codex-kit repository; update stopped.' }
+if (-not (Test-KitExpectedOrigin $originUrl)) { throw 'Origin must be the exact HTTPS BladislabKhan/system repository; update stopped.' }
 $upstream = git -C $context.RepoRoot rev-parse --abbrev-ref --symbolic-full-name '@{u}' 2>$null
 $upstreamName = ($upstream | Out-String).Trim()
 if ($LASTEXITCODE -ne 0 -or $upstreamName -notmatch '^origin/') { throw 'Current kit branch must track an origin branch; update stopped.' }

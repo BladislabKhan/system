@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "sources": [
+    { "path": ".agents/skills", "type": "directory", "install": "skills" },
+    { "path": ".codex/agents", "type": "directory", "install": "agents" },
+    { "path": ".codex/hooks", "type": "directory", "install": "hooks" },
+    { "path": "core", "type": "directory" },
+    { "path": "docs", "type": "directory" },
+    { "path": "examples", "type": "directory" },
+    { "path": "integrations", "type": "directory" },
+    { "path": "scripts", "type": "directory" },
+    { "path": "templates", "type": "directory" },
+    { "path": "tests", "type": "directory" },
+    { "path": ".github", "type": "directory" },
+    { "path": "AGENTS.md", "type": "file" },
+    { "path": "README.md", "type": "file" },
+    { "path": ".gitignore", "type": "file" },
+    { "path": ".editorconfig", "type": "file" },
+    { "path": "kit.manifest.json", "type": "file" }
+  ],
+  "instructionParts": ["core/shared-agents.md", "core/personal-agents.md", "core/global-agents-block.md"]
+}

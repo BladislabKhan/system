@@ -6,7 +6,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-. (Join-Path $PSScriptRoot 'Profile.Common.ps1')
+. (Join-Path $PSScriptRoot 'lib/Profile.Common.ps1')
 $ctx = Get-ProfileContext
 $repo = $ctx.RepoRoot
 if ([string]::IsNullOrWhiteSpace($ReleaseTag)) { $ReleaseTag = 'profile-' + (Get-Date -Format 'yyyyMMdd') }
@@ -16,34 +16,25 @@ $liveInventory = @(Get-ProfilePluginInventory -IncludeExcluded)
 $inventory = ConvertTo-ProfilePluginManifest @($liveInventory | Where-Object { $_.installed -and $_.enabled })
 $reconciliation = @(Get-ProfilePluginReconciliation $liveInventory @($config.plugins))
 $files = New-Object System.Collections.Generic.List[object]
+Assert-ProfileNoReparsePath (Join-Path $repo 'kit.manifest.json')
+$components = Read-KitComponentManifest $repo
 $kitSkillNames = @()
-$kitSkills = Join-Path $repo '.agents\skills'
+$skillComponent = @($components.sources | Where-Object { $_.PSObject.Properties['install'] -and $_.install -ceq 'skills' })[0]
+$kitSkills = Join-Path $repo $skillComponent.path
 if (Test-Path -LiteralPath $kitSkills -PathType Container) {
     $kitSkillNames = @(Get-ChildItem -LiteralPath $kitSkills -Directory -Force | ForEach-Object Name)
 }
 
-$kitDirectories = @(
-    @{ path='.agents\skills'; prefix='kit/.agents/skills/' },
-    @{ path='.codex\agents'; prefix='kit/.codex/agents/' },
-    @{ path='.codex\hooks'; prefix='kit/.codex/hooks/' },
-    @{ path='agents'; prefix='kit/agents/' },
-    @{ path='core'; prefix='kit/core/' },
-    @{ path='docs'; prefix='kit/docs/' },
-    @{ path='hooks'; prefix='kit/hooks/' },
-    @{ path='scripts'; prefix='kit/scripts/' },
-    @{ path='templates'; prefix='kit/templates/' },
-    @{ path='tests'; prefix='kit/tests/' },
-    @{ path='profile-overrides'; prefix='kit/profile-overrides/' },
-    @{ path='marketplaces'; prefix='kit/marketplaces/' }
-)
-foreach ($directory in $kitDirectories) {
-    $files.AddRange([object[]](Get-ProfileSafeFiles (Join-Path $repo $directory.path) $directory.prefix))
-}
-foreach ($name in @('AGENTS.md','CONTEXT.md','NOT_DONE.md','README.md')) {
-    $path = Join-Path $repo $name
-    if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw "MISSING Kit root file: $name" }
+foreach ($component in $components.sources) {
+    $path = Join-Path $repo $component.path
     Assert-ProfileNoReparsePath $path
-    $files.Add([pscustomobject]@{ source=$path; relative='kit/'+$name })
+    if ($component.type -eq 'directory') {
+        if (-not (Test-Path -LiteralPath $path -PathType Container)) { throw "MISSING Kit directory: $($component.path)" }
+        $files.AddRange([object[]](Get-ProfileSafeFiles $path ('kit/'+$component.path+'/')))
+    } else {
+        if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw "MISSING Kit file: $($component.path)" }
+        $files.Add([pscustomobject]@{ source=$path; relative='kit/'+$component.path })
+    }
 }
 $skillRecords = New-Object System.Collections.Generic.List[object]
 foreach ($source in @(
@@ -65,7 +56,7 @@ foreach ($source in @(
     }
 }
 
-$overrides = Join-Path $repo 'profile-overrides/skills'
+$overrides = Join-Path $repo 'integrations/profile-overrides/skills'
 foreach ($override in @(Get-ProfileSafeFiles $overrides 'profile/skills/')) {
     $parts = $override.relative -split '/',5
     if ($parts.Count -ne 5 -or $parts[2] -notin @('user-agents','codex-home')) { throw 'Invalid Skill override path.' }
@@ -87,15 +78,11 @@ $prerequisites = @($skillRecords | Where-Object { $_.name -ceq 'pixel-twin-lab' 
     [pscustomobject]@{ id='pixel-twin-lab-python'; skillRoot=$_.root; skillName=$_.name; modules=@('PIL') }
 })
 
-foreach ($agent in $script:ProfilePilotAgents) {
-    $agentPath = Join-Path $repo ('.codex\agents\' + $agent + '.toml')
-    if (-not (Test-Path -LiteralPath $agentPath -PathType Leaf)) { throw "MISSING pilot agent profile: $agent" }
-    Assert-ProfileNoReparsePath $agentPath
-}
+
 
 $profileData = [pscustomobject]@{
     schemaVersion=1
-    release=[pscustomobject]@{ owner='BladislabKhan'; repository='codex-kit'; tag=$ReleaseTag; asset='codex-kit-profile.zip' }
+    release=[pscustomobject]@{ owner='BladislabKhan'; repository='system'; tag=$ReleaseTag; asset='codex-kit-profile.zip' }
     skills=$skillRecords.ToArray()
     toolkits=$toolkits
     prerequisites=$prerequisites

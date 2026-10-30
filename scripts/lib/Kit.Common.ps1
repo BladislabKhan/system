@@ -2,9 +2,10 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $script:KitBegin = '<!-- CODEX-KIT:BEGIN -->'
 $script:KitEnd = '<!-- CODEX-KIT:END -->'
+. (Join-Path $PSScriptRoot 'Manifest.Common.ps1')
 
 function Get-KitContext {
-    $repoRoot = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
+    $repoRoot = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..'))
     $profile = $env:USERPROFILE
     if ([string]::IsNullOrWhiteSpace($profile)) { throw 'USERPROFILE is not set.' }
     $codexHome = $env:CODEX_HOME
@@ -69,7 +70,7 @@ function Test-KitExpectedOrigin([string]$Origin) {
     if (-not [string]::Equals($uri.Scheme, 'https', [System.StringComparison]::OrdinalIgnoreCase)) { return $false }
     if (-not [string]::Equals($uri.Host, 'github.com', [System.StringComparison]::OrdinalIgnoreCase)) { return $false }
     if (-not [string]::IsNullOrEmpty($uri.UserInfo) -or -not [string]::IsNullOrEmpty($uri.Query) -or -not [string]::IsNullOrEmpty($uri.Fragment)) { return $false }
-    return $Origin -cmatch '^https://github\.com/BladislabKhan/codex-kit(?:\.git)?$'
+    return $Origin -cmatch '^https://github\.com/BladislabKhan/system(?:\.git)?$'
 }
 
 function Get-FileHashHex([string]$Path) {
@@ -133,34 +134,28 @@ function Get-PreviousEntry($Manifest, [string]$Target, [string]$Kind) {
 
 function Get-KitSources($Context) {
     $entries = New-Object System.Collections.Generic.List[object]
-    $skillsRoot = Join-Path $Context.RepoRoot '.agents\skills'
-    $agentsRoot = Join-Path $Context.RepoRoot '.codex\agents'
-    $hooksRoot = Join-Path $Context.RepoRoot '.codex\hooks'
-    $blockPath = Join-Path $Context.RepoRoot 'core\global-agents-block.md'
-    $personalPath = Join-Path $Context.RepoRoot 'core\personal-agents.md'
-    foreach ($required in @($skillsRoot, $agentsRoot, $hooksRoot, $blockPath, $personalPath)) {
-        Assert-KitNoReparsePointPath $required
-        if (-not (Test-Path -LiteralPath $required)) { throw "Required kit source is missing: $required" }
+    Assert-KitNoReparsePointPath (Join-Path $Context.RepoRoot 'kit.manifest.json')
+    $components = Read-KitComponentManifest $Context.RepoRoot
+    foreach ($component in @($components.sources | Where-Object { $_.PSObject.Properties['install'] })) {
+        $sourceRoot = Join-Path $Context.RepoRoot $component.path
+        Assert-KitNoReparsePointPath $sourceRoot
+        if (-not (Test-Path -LiteralPath $sourceRoot -PathType Container)) { throw "Required kit source is missing: $sourceRoot" }
+        $targetRoot = if ($component.install -eq 'skills') { $Context.SkillsHome } else { Join-Path $Context.CodexHome $component.install }
+        foreach ($file in Get-ChildItem -LiteralPath $sourceRoot -File -Force -Recurse) {
+            Assert-KitNoReparsePointPath $file.FullName
+            $relative = $file.FullName.Substring($sourceRoot.Length).TrimStart('\')
+            $target = [IO.Path]::GetFullPath((Join-Path $targetRoot $relative))
+            if (-not (Test-KitPathWithin $target $targetRoot)) { throw 'Component target escaped its root.' }
+            $entries.Add([pscustomobject]@{ kind='file'; source=$file.FullName; sourceRel=$component.path+'/'+($relative -replace '\\','/'); target=$target; sha256=Get-FileHashHex $file.FullName })
+        }
     }
-    foreach ($file in Get-ChildItem -LiteralPath $skillsRoot -File -Force -Recurse) {
-        Assert-KitNoReparsePointPath $file.FullName
-        $relative = $file.FullName.Substring($skillsRoot.Length).TrimStart('\')
-        $target = [System.IO.Path]::GetFullPath((Join-Path $Context.SkillsHome $relative))
-        $entries.Add([pscustomobject]@{ kind = 'file'; source = $file.FullName; sourceRel = '.agents/skills/' + ($relative -replace '\\','/'); target = $target; sha256 = Get-FileHashHex $file.FullName })
+    $parts = foreach ($part in $components.instructionParts) {
+        $path = Join-Path $Context.RepoRoot $part
+        Assert-KitNoReparsePointPath $path
+        [IO.File]::ReadAllText($path).TrimEnd()
     }
-    foreach ($file in Get-ChildItem -LiteralPath $agentsRoot -File -Force -Recurse) {
-        Assert-KitNoReparsePointPath $file.FullName
-        $relative = $file.FullName.Substring($agentsRoot.Length).TrimStart('\')
-        $target = [System.IO.Path]::GetFullPath((Join-Path (Join-Path $Context.CodexHome 'agents') $relative))
-        $entries.Add([pscustomobject]@{ kind = 'file'; source = $file.FullName; sourceRel = '.codex/agents/' + ($relative -replace '\\','/'); target = $target; sha256 = Get-FileHashHex $file.FullName })
-    }
-    foreach ($file in Get-ChildItem -LiteralPath $hooksRoot -File -Force -Recurse) {
-        Assert-KitNoReparsePointPath $file.FullName
-        $relative = $file.FullName.Substring($hooksRoot.Length).TrimStart('\')
-        $target = [System.IO.Path]::GetFullPath((Join-Path (Join-Path $Context.CodexHome 'hooks') $relative))
-        $entries.Add([pscustomobject]@{ kind = 'file'; source = $file.FullName; sourceRel = '.codex/hooks/' + ($relative -replace '\\','/'); target = $target; sha256 = Get-FileHashHex $file.FullName })
-    }
-    $rawBody = [System.IO.File]::ReadAllText($personalPath).TrimEnd() + [Environment]::NewLine + [Environment]::NewLine + [System.IO.File]::ReadAllText($blockPath)
+    $blockPath = Join-Path $Context.RepoRoot 'core/global-agents-block.md'
+    $rawBody = $parts -join ([Environment]::NewLine + [Environment]::NewLine)
     if ($rawBody.Contains($script:KitBegin) -or $rawBody.Contains($script:KitEnd)) { throw 'Global AGENTS source must not contain CODEX-KIT markers.' }
     $body = [regex]::Replace($rawBody, '\r?\n', [System.Environment]::NewLine).TrimEnd([char[]]@([char]13,[char]10))
     $nl = [System.Environment]::NewLine

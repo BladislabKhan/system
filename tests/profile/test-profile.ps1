@@ -104,6 +104,10 @@ if "%MOCK_GH_AUTH%"=="1" (
   echo authentication required 1>&2
   exit /b 1
 )
+if "%~2"=="repos/BladislabKhan/system" (
+  echo {"id":%MOCK_GH_REPO_ID%,"full_name":"BladislabKhan/system"}
+  exit /b 0
+)
 echo {"tag_name":"%MOCK_GH_RELEASE_TAG%","assets":[{"name":"codex-kit-profile.zip","digest":"sha256:%MOCK_GH_SHA256%"}]}
 '@
     [IO.File]::WriteAllText($gh,$ghBody)
@@ -112,6 +116,7 @@ echo {"tag_name":"%MOCK_GH_RELEASE_TAG%","assets":[{"name":"codex-kit-profile.zi
     $env:MOCK_CODEX_MISSING = '0'
     $env:MOCK_CODEX_NO_INSTALL = '0'
     $env:MOCK_INVENTORY_INVALID = '0'
+    $env:MOCK_GH_REPO_ID = '1438133783'
     $env:MOCK_GH_AUTH = '0'
     $env:MOCK_GH_SHA256 = $script:archiveHash
     $env:MOCK_GH_RELEASE_TAG = 'profile-20261029'
@@ -172,7 +177,7 @@ try {
     $repo=$fixtureRepo
     $exportScript=Join-Path $repo 'scripts/export-profile.ps1'
     $restoreScript=Join-Path $repo 'scripts/restore-profile.ps1'
-    . (Join-Path $repo 'scripts\Profile.Common.ps1')
+    . (Join-Path $repo 'scripts\lib\Profile.Common.ps1')
     Assert-ProfileTest ((ConvertTo-ProfilePortableText "line1`r`nline2`r`n") -ceq (ConvertTo-ProfilePortableText "line1`nline2`n")) 'portable text is identical across Git checkout newline modes'
     $allowedArchivePath=$false;$unexpectedArchivePathRejected=$false
     try{Assert-ProfileAllowedArchivePath 'kit/scripts/init-project.ps1';$allowedArchivePath=$true}catch{}
@@ -192,7 +197,7 @@ try {
     $sourceInventory|ConvertTo-Json -Depth 8|Set-Content -LiteralPath $env:MOCK_INVENTORY -Encoding UTF8
     $probeRoot=Split-Path -Parent $sourceFiles.userSkill
     [IO.File]::WriteAllText((Join-Path $probeRoot 'helper.txt'),'original helper')
-    $probeOverrides=Join-Path $repo 'profile-overrides/skills/user-agents/probe-skill'
+    $probeOverrides=Join-Path $repo 'integrations/profile-overrides/skills/user-agents/probe-skill'
     New-Item -ItemType Directory -Path $probeOverrides -Force|Out-Null
     [IO.File]::WriteAllText((Join-Path $probeOverrides 'helper.txt'),'portable helper')
     [IO.File]::WriteAllText((Join-Path $probeOverrides 'bootstrap.txt'),'portable prerequisite instructions')
@@ -292,12 +297,17 @@ try {
     $env:MOCK_GH_SHA256 = '0000000000000000000000000000000000000000000000000000000000000000'
     Invoke-ProfileExpectedFailure { & $restoreScript -ArchivePath $archive -Apply } 'does not match the trusted GitHub release asset' ''
     Assert-ProfileTest (-not (Test-Path (Join-Path $targetDigestConflict.user '.agents\skills\clean-code\SKILL.md')) -and -not (Test-Path $env:MOCK_CODEX_LOG)) 'release digest mismatch stops before Kit and profile writes'
+    $env:MOCK_GH_REPO_ID = '1'
+    Invoke-ProfileExpectedFailure { & $restoreScript -ArchivePath $archive -Apply } 'Repository identity mismatch' ''
+    Assert-ProfileTest (-not (Test-Path (Join-Path $targetDigestConflict.user '.agents\skills\clean-code\SKILL.md')) -and -not (Test-Path $env:MOCK_CODEX_LOG)) 'wrong repository identity stops before writes'
+    $env:MOCK_GH_REPO_ID = '1438133783'
     $env:MOCK_GH_SHA256 = $script:archiveHash
     $targetGitHubAuth = Set-ProfileTestEnv 'github-auth-required'
     New-ProfileMockCodex $targetGitHubAuth (Join-Path $targetGitHubAuth.root 'codex-cli.log')
     $env:MOCK_GH_AUTH = '1'
     Invoke-ProfileExpectedFailure { & $restoreScript -ArchivePath $archive -Apply } 'AUTH REQUIRED' ''
     Assert-ProfileTest (-not (Test-Path (Join-Path $targetGitHubAuth.user '.agents\skills\clean-code\SKILL.md')) -and -not (Test-Path $env:MOCK_CODEX_LOG)) 'private release auth is required before restore writes'
+    $env:MOCK_GH_REPO_ID = '1438133783'
     $env:MOCK_GH_AUTH = '0'
 
     $targetVersioned = Set-ProfileTestEnv 'versioned-restore'
@@ -321,6 +331,7 @@ try {
     Assert-ProfileTest (-not (Test-Path (Join-Path $target.user '.agents\skills\probe-skill\SKILL.md'))) 'restore preview does not write profile skills'
     Assert-ProfileTest (-not (Test-Path (Join-Path $target.codex 'config.toml'))) 'restore preview does not write config'
     Assert-ProfileTest (-not (Test-Path $env:MOCK_CODEX_LOG)) 'restore preview does not run mutating Codex commands'
+    Assert-ProfileTest (-not (Test-Path (Join-Path $target.local 'CodexKit'))) 'restore preview leaves no state or staging directories'
     & $restoreScript -ArchivePath $archive -Apply
     $stateFile = Get-ChildItem (Join-Path $target.local 'CodexKit\profile-restores') -Filter state.json -File -Recurse | Select-Object -First 1
     $state = Get-Content -LiteralPath $stateFile.FullName -Raw | ConvertFrom-Json
@@ -464,6 +475,27 @@ try {
         Write-Host 'NOT TESTED: junction creation unavailable in this environment.'
     }
 
+    $manifestEnv=Set-ProfileTestEnv 'manifest-composition'
+    New-ProfileTestSource $manifestEnv
+    New-ProfileMockCodex $manifestEnv (Join-Path $manifestEnv.root 'codex-cli.log')
+    $componentPath=Join-Path $repo 'kit.manifest.json'
+    $components=Get-Content -LiteralPath $componentPath -Raw | ConvertFrom-Json
+    $originalSkills=[IO.Path]::GetFullPath((Join-Path $repo '.agents/skills'))
+    $movedSkills=[IO.Path]::GetFullPath((Join-Path $repo '.agents/kit-skills'))
+    if (-not (Test-ProfileWithin $originalSkills $sandbox) -or -not (Test-ProfileWithin $movedSkills $sandbox)) { throw 'Unsafe fixture move.' }
+    Assert-ProfileNoReparsePath $originalSkills; Assert-ProfileNoReparsePath $movedSkills
+    Move-Item -LiteralPath $originalSkills -Destination $movedSkills
+    $components.sources[0].path='.agents/kit-skills'
+    [IO.File]::WriteAllText($componentPath,($components|ConvertTo-Json -Depth 8))
+    Copy-Item -LiteralPath (Join-Path $movedSkills 'clean-code') -Destination (Join-Path $manifestEnv.user '.agents/skills/clean-code') -Recurse
+    $manifestArchive=Join-Path $sandbox 'manifest-composition.zip'
+    & $exportScript -OutputPath $manifestArchive -ReleaseTag profile-20261029 -Apply
+    $manifestFiles=Assert-ProfileArchiveManifest $manifestArchive
+    Assert-ProfileTest (@($manifestFiles.files|Where-Object{$_.path -eq 'kit/.agents/kit-skills/clean-code/SKILL.md'}).Count -eq 1) 'export follows manifest source relocation'
+    Assert-ProfileTest (@($manifestFiles.files|Where-Object{$_.path -like 'profile/skills/user-agents/clean-code/*'}).Count -eq 0) 'relocated Kit skills are not duplicated from installed profile'
+    . (Join-Path $repo 'scripts/lib/Kit.Common.ps1')
+    $composed=@(Get-KitSources (Get-KitContext))
+    Assert-ProfileTest (@($composed|Where-Object{$_.sourceRel -eq '.agents/kit-skills/clean-code/SKILL.md'}).Count -eq 1) 'installer follows the same relocated component manifest'
     Write-Host "Profile tests complete: $passed assertions passed."
 }
 finally {

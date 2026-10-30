@@ -1,8 +1,10 @@
-# Codex Kit — Финал 03
+# System
 
 Переносимые инструкции Codex, роли, Skills и комплект восстановления Windows.
-Выпуск: **[Финал 03](https://github.com/BladislabKhan/codex-kit/releases/tag/profile-20261030-v4)**.
-Доказательства: [итоговый документ](docs/FINAL-03.md). Ограничения: [NOT_DONE](NOT_DONE.md).
+Версия комплекта: **System 01**, тег `profile-20261030-v5`.
+Опубликованные архивы и результаты проверки: [Releases](https://github.com/BladislabKhan/system/releases/latest).
+Предыдущий выпуск [Финал 03](https://github.com/BladislabKhan/system/releases/tag/profile-20261030-v4) сохраняется.
+Текущий отчёт: [System 01](docs/releases/SYSTEM-01.md). Исторический отчёт: [Финал 03](docs/releases/FINAL-03.md). Ограничения: [NOT_DONE](docs/status/NOT_DONE.md).
 
 Три независимые области: **исходный Kit**, **глобальное окружение Codex**, **рабочий
 проект**. Разрешение менять одну область не распространяется на остальные. При
@@ -10,12 +12,12 @@
 разрешает его коммиты, push, релизы, теги, ветки и настройки GitHub.
 
 Установленные Skills и плагины используются напрямую. Клонирование и перенос
-инструкций не запускают установку или восстановление профиля. «Финал 03» — версия
+инструкций не запускают установку или восстановление профиля. «System 01» — версия
 комплекта, а не автоматическое подтверждение готовности конкретного компьютера.
 
 ## 1. Первый запуск после переустановки Windows
 
-**Фраза:** «Восстанови окружение Codex из Финал 03. Проверь новую среду, план,
+**Фраза:** «Восстанови окружение Codex из выбранного проверенного выпуска System. Проверь новую среду, план,
 конфликты и зависимости, затем восстанови компоненты Kit и проверь результат».
 
 **От пользователя:** целевой профиль, доступ к приватному GitHub, уже доступные Git,
@@ -25,17 +27,18 @@ Windows» делает старую проверку недействитель�
 
 **Агент проверяет:** фактический профиль, состав компонентов, конфликты, зависимости,
 digest GitHub и соответствие архива доверенному исходнику. Пример для новых свободных
-путей; если копия/архив уже существуют, сначала проверить их, не перезаписывать:
+путей после публикации System 01; до публикации тег/архив недоступны. Если копия/архив
+уже существуют, сначала проверить их, не перезаписывать:
 
 ```powershell
-gh repo clone BladislabKhan/codex-kit "$env:LOCALAPPDATA\CodexKit\codex-kit"
+gh repo clone BladislabKhan/system "$env:LOCALAPPDATA\CodexKit\codex-kit"
 Set-Location "$env:LOCALAPPDATA\CodexKit\codex-kit"
-git checkout profile-20261030-v4
-New-Item -ItemType Directory -Force -Path "$env:LOCALAPPDATA\CodexKit\archives\final03" | Out-Null
-gh release download profile-20261030-v4 --repo BladislabKhan/codex-kit --pattern codex-kit-profile.zip --dir "$env:LOCALAPPDATA\CodexKit\archives\final03"
-.\scripts\restore-profile.ps1 -ArchivePath "$env:LOCALAPPDATA\CodexKit\archives\final03\codex-kit-profile.zip"
+git checkout profile-20261030-v5
+New-Item -ItemType Directory -Force -Path "$env:LOCALAPPDATA\CodexKit\archives\system01" | Out-Null
+gh release download profile-20261030-v5 --repo BladislabKhan/system --pattern codex-kit-profile.zip --dir "$env:LOCALAPPDATA\CodexKit\archives\system01"
+.\scripts\restore-profile.ps1 -ArchivePath "$env:LOCALAPPDATA\CodexKit\archives\system01\codex-kit-profile.zip"
 # После проверки плана, в рамках порученного восстановления:
-.\scripts\restore-profile.ps1 -ArchivePath "$env:LOCALAPPDATA\CodexKit\archives\final03\codex-kit-profile.zip" -Apply
+.\scripts\restore-profile.ps1 -ArchivePath "$env:LOCALAPPDATA\CodexKit\archives\system01\codex-kit-profile.zip" -Apply
 ```
 
 **Меняется:** управляемый блок глобального AGENTS, пять ролей, семь Kit Skills,
@@ -99,13 +102,13 @@ $agentsHash = (Get-FileHash -LiteralPath 'C:\path\to\project\AGENTS.md' -Algorit
 
 ## 4. Обычное клонирование
 
-**Фраза:** «Склонируй BladislabKhan/codex-kit в указанную папку. Только клонирование».
+**Фраза:** «Склонируй BladislabKhan/system в указанную папку. Только клонирование».
 
 **От пользователя:** свободный путь и доступ к GitHub. **Агент:** клонирует, проверяет
 origin, SHA и состояние. **Меняется:** только новая копия. **Авторизация:** GitHub.
 
 ```powershell
-git clone https://github.com/BladislabKhan/codex-kit.git 'C:\path\to\kit-copy'
+git clone https://github.com/BladislabKhan/system.git 'C:\path\to\kit-copy'
 git -C 'C:\path\to\kit-copy' remote get-url origin
 git -C 'C:\path\to\kit-copy' rev-parse HEAD
 git -C 'C:\path\to\kit-copy' status --short
@@ -137,6 +140,48 @@ GitHub только при порученном push/release. **Авториза
 
 Публикация Kit не обновляет установленные инструкции или проектные копии автоматически.
 
+## Структура и обслуживание
+
+- `.agents/skills/` — семь штатных Skills; `.codex/agents/` — пять активных TOML-ролей.
+- `.codex/hooks/` — исполняемые hooks; `examples/hooks/` — пример регистрации, без автоматического доверия.
+- `core/` — исходники общих правил; `templates/project/` — переносимые проектные документы.
+- `scripts/` — публичные команды; `scripts/lib/` — внутренние общие функции.
+- `integrations/` — источники marketplaces и проверенные архивные overrides.
+- `docs/roles/` — 16 справочных Markdown-профилей; `docs/releases/` — исторические отчёты;
+  `docs/status/` — текущий контекст и ограничения.
+- `tests/` и `.github/workflows/ci.yml` — изолированные проверки, включая Windows PowerShell 5.1.
+- `kit.manifest.json` — состав Kit для установки и экспорта. Манифест ZIP отдельно хранит размеры и хеши файлов.
+
+Название репозитория — System. Каталог существующей копии `codex-kit`, идентификаторы
+`CODEX-KIT`, папки состояния `CodexKit` и старые теги не переименовываются косметически:
+от них зависят уже установленные версии и откат. Не переносите папки состояния вручную.
+
+Общие правила редактируются в `core/shared-agents.md`. Проектный AGENTS содержит
+самодостаточную сгенерированную копию общего раздела; его можно перенести отдельно,
+без ссылки на отсутствующую рабочую копию. После изменения источника:
+
+```powershell
+.\scripts\sync-instructions.ps1 -Apply
+.\scripts\sync-instructions.ps1 -Check
+```
+
+Карта ответственности правил: [migration-map](docs/migration-map.md).
+Справочная библиотека ролей: [roles](docs/roles/README.md).
+
+## Добавление Skills и плагинов
+
+**Только на этом компьютере:** «Установи плагин X в моё окружение Codex. Исходный System не меняй».
+Агент проверяет наличие компонента сам и устанавливает только недостающее в разрешённой области.
+
+**Также для будущего восстановления:** «Добавь компонент X в моё окружение и System,
+проверь переносимость и обнови документацию». Это отдельное поручение на изменение
+комплекта. Авторизация сервисов остаётся за пользователем; runtime вне выбранного состава
+требует отдельного разрешения. Приватные данные и credentials не включаются в Git/ZIP.
+
+**Новый выпуск:** «Синхронизируй новые компоненты с System, проверь и опубликуй обновление».
+Агент сверяет фактический состав, переносимые ресурсы, зависимости и ограничения,
+проверяет архив и публикует свободный новый тег. Старые релизы и теги сохраняются,
+если их удаление не поручено отдельно. Обновление репозитория не обновляет другие профили автоматически.
 ## Окружение и зависимости
 
 При первоначальной настройке краткая проверка сохраняется вне проектов:
@@ -158,7 +203,7 @@ CODEX_HOME, не попадает в Git. Обновлять после смен
 [Зависимости и порядок восстановления](docs/DEPENDENCIES.md). Python/Node и другие
 программы не устанавливаются автоматически; Windows venv не копируется.
 Hooks копируются как скрипты, но не регистрируются и не получают доверие автоматически.
-`hooks/hooks.json` — пример, его относительные пути требуют проверки в целевой среде.
+`examples/hooks/hooks.json` — пример, его относительные пути требуют проверки в целевой среде.
 
 ## Откат и ограничения
 
@@ -186,8 +231,8 @@ VS Code необязателен. Технический сбой UI допус�
 
 ZIP: до 10 000 entries, 512 MiB суммарно, 64 MiB на файл; проверяются пути, размеры,
 хеши, reparse points и конфликты. Текстовый поиск секретов не гарантирует чистоту
-бинарных данных. Digest GitHub не является offline-подписью. Старые profile-релизы
-и теги удаляются только после backup и повторной проверки скачанного нового выпуска;
+бинарных данных. Digest GitHub не является offline-подписью. Удаление старых profile-релизов
+и тегов требует отдельного прямого поручения, backup и проверки нового выпуска;
 история коммитов сохраняется. Старый ZIP без опубликованного asset теряет прежнюю
 онлайн-проверку digest. Реальная новая Windows, все сервисы и поведение будущих моделей
 не считаются проверенными по одному названию выпуска.
