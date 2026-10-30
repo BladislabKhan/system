@@ -9,8 +9,9 @@ Reviewed: 2026-10-30. Keep this file while the following checks remain open.
 
 - Installing all plugins through real marketplaces on a fresh Windows account.
   Tests use mock CLIs; source inventory is read from the real CLI.
-- Real Codex SessionStart/Stop events and a complete new-desktop-session lifecycle
-  including failed implementation, correction, retest and cleanup.
+- Real Codex SessionStart/Stop dispatch and trust in a new desktop session.
+  Script subprocesses with synthetic JSON events are tested separately. The current
+  task's QS correction/retest is evidence for this task, not future-session behavior.
 - Model-driven onboarding on a real new project. Script tests cover prepared drafts,
   missing files, preservation and repeat runs.
 - Fresh-machine Pixel Twin dependency downloads/installation and optional browser
@@ -42,6 +43,13 @@ Reviewed: 2026-10-30. Keep this file while the following checks remain open.
 - Rollback preserves installed plugins, marketplaces and dependency environments.
 - No offline signature; binary assets are outside text-only secret guarantees.
 
-Audit fixes are tracked in docs/audit-resolution.md. Keep PASS for observed checks,
+Audit fixes are tracked in docs/FINAL-03.md. Keep PASS for observed checks,
 FAIL for reproduced defects and PARTIAL/NOT TESTED for remaining behavior. The release
-title “Финал 01” does not override these limits.
+title “Финал 03” does not override these limits.
+
+- Readiness is advisory: file/directory metadata detects some changes, not every
+  upstream/account change. Explicit component changes/errors require refresh; session
+  tool availability and service login must be checked when used. No cache can establish
+  a completed restore. A Windows reinstall statement is not installation consent.
+- Instructions constrain agent behavior but are not an operating-system permission
+  boundary. Clone-only and source-read-only rules cannot guarantee every future model.

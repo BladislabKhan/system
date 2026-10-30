@@ -11,8 +11,10 @@ $ctx = Get-ProfileContext
 $repo = $ctx.RepoRoot
 if ([string]::IsNullOrWhiteSpace($ReleaseTag)) { $ReleaseTag = 'profile-' + (Get-Date -Format 'yyyyMMdd') }
 if ($ReleaseTag -cnotmatch '^profile-\d{8}(?:-v[1-9]\d*)?$') { throw 'ReleaseTag must use profile-YYYYMMDD or profile-YYYYMMDD-vN where N is positive.' }
-$config = Read-ProfileCodexConfig $ctx.ConfigPath -PreferencesOnly
-$inventory = ConvertTo-ProfilePluginManifest @(Get-ProfilePluginInventory)
+$config = Read-ProfileCodexConfig $ctx.ConfigPath -PreferencesOnly -IncludeDisabled
+$liveInventory = @(Get-ProfilePluginInventory -IncludeExcluded)
+$inventory = ConvertTo-ProfilePluginManifest @($liveInventory | Where-Object { $_.installed -and $_.enabled })
+$reconciliation = @(Get-ProfilePluginReconciliation $liveInventory @($config.plugins))
 $files = New-Object System.Collections.Generic.List[object]
 $kitSkillNames = @()
 $kitSkills = Join-Path $repo '.agents\skills'
@@ -98,6 +100,7 @@ $profileData = [pscustomobject]@{
     toolkits=$toolkits
     prerequisites=$prerequisites
     plugins=$inventory.plugins
+    pluginInventory=$reconciliation
     marketplaces=$inventory.marketplaces
     preferences=$config.preferences
 }
@@ -118,6 +121,7 @@ foreach ($market in $inventory.marketplaces) {
     else { $marketplaceLabels += $market.name+' ('+$market.type+')' }
 }
 Write-Host ("Enabled plugin IDs: " + ($pluginIds -join ', '))
+Write-Host ("CLI/config differences (not inferred aliases): " + ((@($reconciliation | Where-Object { $_.reconciliation -ne 'matched' } | ForEach-Object { $_.id+' ['+$_.reconciliation+']' })) -join ', '))
 Write-Host ("Marketplace sources: " + (($marketplaceLabels | Sort-Object -Unique) -join ', '))
 Write-Host "Archive: $([IO.Path]::GetFullPath($OutputPath))"
 if (-not $Apply) {

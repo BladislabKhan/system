@@ -14,6 +14,22 @@ This map preserves the responsibilities of the imported `context/AGENTS.md` befo
 
 No project-specific facts are added to the reusable templates.
 
+## Финал 03: разделение областей и проверяемый результат
+
+- Исходный Kit, глобальное окружение и проект: `AGENTS.md`, `core/personal-agents.md`,
+  `core/global-agents-block.md`, `templates/project/AGENTS.md`, обе версии workflow-engineer.
+- Клонирование без установки/onboarding: те же инструкции и Skill `init-project`.
+- Только выбранные документы, сохранение пользовательских решений: Skill `init-project`
+  и `scripts/init-project.ps1`; совместимое объединение AGENTS требует прочитанного
+  дополнения и текущего SHA-256, остальные существующие документы сохраняются.
+- Повторное использование окружения, адресная проверка и инвалидирование кеша:
+  действующие инструкции выше и `scripts/check-environment.ps1`. Кеш вне репозиториев;
+  проверка реального восстановления остаётся в `restore-profile.ps1`.
+- Решения, проверки и вопросы после задачи: Skill `finish-task`, проектные контекстные
+  документы. Наличие файла не подтверждает актуальность; QS работает в назначенной задаче.
+- Текущее разрешение на публикацию/удаление старых выпусков не переносится в будущие
+  задачи. Использование Kit в проекте не разрешает менять источник или глобальный профиль.
+
 ## 2026-10-30 audit corrections
 
 - Restored staged-diff review, exclusion of unrelated commit changes and the check of

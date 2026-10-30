@@ -97,7 +97,7 @@ exit 0
     $env:MOCK_KNOWN_PLUGINS=Join-Path $EnvSet.root 'known-plugins.json'
     $env:MOCK_INVENTORY=Join-Path $EnvSet.root 'inventory.json'
     [IO.File]::WriteAllText($env:MOCK_KNOWN_PLUGINS,([pscustomobject]@{installed=$records}|ConvertTo-Json -Depth 8))
-    [IO.File]::WriteAllText($env:MOCK_INVENTORY,([pscustomobject]@{installed=@($records|Where-Object{$_.installPolicy -eq 'INSTALLED_BY_DEFAULT'})}|ConvertTo-Json -Depth 8))
+    [IO.File]::WriteAllText($env:MOCK_INVENTORY,([pscustomobject]@{installed=@($records|Where-Object{$_.installPolicy -eq 'INSTALLED_BY_DEFAULT' -or $_.marketplaceName -eq 'openai-bundled'})}|ConvertTo-Json -Depth 8))
     $ghBody = @'
 @echo off
 if "%MOCK_GH_AUTH%"=="1" (
@@ -316,17 +316,18 @@ try {
 
     $target = Set-ProfileTestEnv 'restore-ok'
     New-ProfileMockCodex $target (Join-Path $target.root 'codex-cli.log')
-    & $restoreScript -ArchivePath $archive
+    $preview=@(& $restoreScript -ArchivePath $archive 6>&1)|ForEach-Object{[string]$_}
+    Assert-ProfileTest (($preview -join "`n") -match 'built@openai-bundled: REUSE installed and enabled' -and ($preview -join "`n") -match 'sample@custom: INSTALL only') 'restore preview reports actual reuse and install plan before writes'
     Assert-ProfileTest (-not (Test-Path (Join-Path $target.user '.agents\skills\probe-skill\SKILL.md'))) 'restore preview does not write profile skills'
     Assert-ProfileTest (-not (Test-Path (Join-Path $target.codex 'config.toml'))) 'restore preview does not write config'
-    Assert-ProfileTest (-not (Test-Path $env:MOCK_CODEX_LOG)) 'restore preview does not run Codex CLI'
+    Assert-ProfileTest (-not (Test-Path $env:MOCK_CODEX_LOG)) 'restore preview does not run mutating Codex commands'
     & $restoreScript -ArchivePath $archive -Apply
     $stateFile = Get-ChildItem (Join-Path $target.local 'CodexKit\profile-restores') -Filter state.json -File -Recurse | Select-Object -First 1
     $state = Get-Content -LiteralPath $stateFile.FullName -Raw | ConvertFrom-Json
     Assert-ProfileTest ($state.status -eq 'complete' -and $state.kitBackupId) 'restore records external rollback state'
     Assert-ProfileTest (Test-Path $env:MOCK_CODEX_LOG) 'Codex CLI runs after skill and agent staging'
     $calls = Get-Content -LiteralPath $env:MOCK_CODEX_LOG
-    Assert-ProfileTest ($calls[0] -like 'plugin marketplace add*' -and $calls[1] -like 'plugin add sample@custom*' -and $calls[2] -like 'plugin add built@openai-bundled*') 'marketplace and plugin additions run in order'
+    Assert-ProfileTest ($calls[0] -like 'plugin marketplace add*' -and $calls[1] -like 'plugin add sample@custom*' -and @($calls|Where-Object{$_ -like '*built@openai-bundled*'}).Count -eq 0) 'marketplace and plugin additions run in order without reinstalling builtins'
     & $restoreScript -ArchivePath $archive -Apply
     Assert-ProfileTest ((Get-Content -LiteralPath $env:MOCK_CODEX_LOG).Count -eq $calls.Count) 'completed restore is idempotent'
     Remove-Item -LiteralPath $env:MOCK_USER_SKILL

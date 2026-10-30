@@ -5,7 +5,7 @@ param(
     [switch]$Apply
 )
 $ErrorActionPreference = 'Stop'
-. (Join-Path $PSScriptRoot 'Profile.Common.ps1')
+. (Join-Path $PSScriptRoot 'Environment.Common.ps1')
 $ctx = Get-ProfileContext
 
 function Invoke-ProfileKitScript([string]$Path,[string[]]$Arguments) {
@@ -216,7 +216,7 @@ function Invoke-ProfilePluginRestore($State,$Data) {
     if($null -eq $cmd){throw 'Codex CLI is missing; plugin restoration was not run.'}
     $present=@(Get-ProfilePluginInventory | ForEach-Object { [string]$_.name+'@'+[string]$_.marketplaceName })
     $missing=@($Data.plugins | Where-Object { $present -cnotcontains ([string]$_.id+'@'+[string]$_.marketplace) })
-    $accountMissing=@($missing | Where-Object { $_.PSObject.Properties['restoreMethod'] -and $_.restoreMethod -eq 'account' })
+    $accountMissing=@($missing | Where-Object { ($_.PSObject.Properties['restoreMethod'] -and $_.restoreMethod -eq 'account') -or $_.marketplace -in @('openai-bundled','openai-primary-runtime','openai-curated') })
     if($accountMissing.Count){$State.status='account-required';Write-ProfileState $State;throw ('ACCOUNT REQUIRED: expected default/account plugins are not installed and enabled: '+(($accountMissing|ForEach-Object{$_.id+'@'+$_.marketplace}) -join ', ')+'. Sign in or enable them, then rerun restore.')}
     $missingMarkets=@($missing|ForEach-Object marketplace)
     foreach($m in @($Data.marketplaces|Where-Object{$_.type -in @('git','kit') -and $missingMarkets -ccontains $_.name})){
@@ -243,6 +243,7 @@ function Invoke-ProfilePluginRestore($State,$Data) {
     $verified=@(Get-ProfilePluginInventory | ForEach-Object { [string]$_.name+'@'+[string]$_.marketplaceName })
     $notInstalled=@($Data.plugins|Where-Object{$verified -cnotcontains ([string]$_.id+'@'+[string]$_.marketplace)})
     if($notInstalled.Count){$State.status='verification-failed';Write-ProfileState $State;throw ('NOT VERIFIED: plugin commands finished but these plugins are not installed and enabled: '+(($notInstalled|ForEach-Object{$_.id+'@'+$_.marketplace}) -join ', '))}
+    Write-Host 'Plugins: installed and enabled verified by fresh CLI inventory. Session discovery and external service login: NOT TESTED.'
 }
 function Assert-ProfilePrerequisites($State,$Data) {
     if(-not $Data.PSObject.Properties['prerequisites']){return}
@@ -252,7 +253,7 @@ function Assert-ProfilePrerequisites($State,$Data) {
         Assert-ProfileNoReparsePath $python
         $ready=$false
         if(Test-Path -LiteralPath $python -PathType Leaf){
-            try{ $output=@(& $python -I -B -c 'import sys, PIL; assert sys.version_info >= (3,10); assert 10 <= int(PIL.__version__.split(".")[0]) < 12' 2>&1);$ready=($LASTEXITCODE -eq 0) }catch{ $ready=$false }
+            try{ $output=@(& $python -I -B -c 'import sys, PIL; assert sys.version_info >= (3,10); assert 10 <= int(PIL.__version__.split(chr(46))[0]) < 12' 2>&1);$ready=($LASTEXITCODE -eq 0) }catch{ $ready=$false }
         }
         if(-not $ready){$State.status='prerequisite-required';Write-ProfileState $State;throw ('PREREQUISITE REQUIRED: pixel-twin-lab needs Python 3.10+ and Pillow >=10,<12 in its .venv. Review and run '+(Join-Path $skill 'bootstrap.ps1')+' -Apply, then rerun restore. No dependencies were installed.')}
     }
@@ -381,6 +382,7 @@ try{
     if(-not (Test-Path -LiteralPath $kitInstall -PathType Leaf) -or -not (Test-Path -LiteralPath (Join-Path $kitRoot 'scripts/Kit.Common.ps1') -PathType Leaf)){throw 'Trusted checkout or archive is missing required Kit files.'}
     Assert-ProfileKitMatchesCheckout $manifest $kitRoot
     $data=$archiveData
+    Write-Host ('Target profile: '+$ctx.Profile+'; CODEX_HOME: '+$ctx.CodexHome)
     $dest=@(Get-ProfileDestinations $extract $data);$pref=Get-ProfilePreferencePlan $ctx.ConfigPath @($data.preferences)
     $conf=@()
     foreach($d in $dest){Assert-ProfileNoReparsePath $d.target;if((Test-Path -LiteralPath $d.target -PathType Leaf) -and (Get-ProfileHash $d.target) -ne $d.sha256){$conf+=$d.target}}
@@ -393,6 +395,21 @@ try{
     Write-Host "Restore plan: $($dest.Count) profile files; Kit install preview passed."
     Write-Host ('Enabled plugin IDs: '+($pluginIds -join ', '))
     Write-Host ('Marketplace sources: '+($marketLabels -join ', '))
+    # Preflight probes never consult or write the advisory environment cache.
+    $pluginCheck=Get-EnvironmentComponent $ctx 'plugins'
+    Write-Host ('Readiness plugins: '+$pluginCheck.status+'; '+$pluginCheck.action)
+    foreach($p in @($data.plugins)){
+        $id=[string]$p.id+'@'+[string]$p.marketplace
+        $current=@($pluginCheck.details|Where-Object{$_.id -ceq $id -and $_.installed -and $_.enabled})
+        $action=if($current.Count){'REUSE installed and enabled'}elseif($pluginCheck.status -eq 'NOT TESTED'){'NOT TESTED: inventory unavailable; verify before restore'}elseif(($p.PSObject.Properties['restoreMethod'] -and $p.restoreMethod -eq 'account') -or $p.marketplace -in @('openai-bundled','openai-primary-runtime','openai-curated')){'LOGIN/ENABLE REQUIRED; never force-install'}else{'INSTALL only with explicit full-restore request and -Apply'}
+        Write-Host ($id+': '+$action)
+    }
+    foreach($component in @('core','pixel-twin-lab','awesome-design-md')){
+        if($component -ne 'core' -and -not @($data.skills|Where-Object{$_.name -ceq $component}).Count){continue}
+        $check=Get-EnvironmentComponent $ctx $component
+        Write-Host ('Readiness '+$component+': '+$check.status+'; '+$check.action)
+    }
+    Write-Host 'Order: reviewed rules/roles/Skills and toolkit files; separately authorized runtime prerequisites; installable plugins; actual final-state verification. Session tools, service login and hook events: NOT TESTED.'
     if($data.PSObject.Properties['prerequisites'] -and @($data.prerequisites).Count){Write-Host 'Prerequisite: pixel-twin-lab requires its local Python 3.10+ environment with Pillow >=10,<12. Restore never installs dependencies.'}
     if(-not $Apply){Write-Host 'Release provenance will be verified against GitHub asset SHA-256 before apply.'}
     if(-not $Apply){Write-Host 'Preview only. Re-run with -ArchivePath and -Apply to apply.';return}

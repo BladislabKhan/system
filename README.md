@@ -1,163 +1,193 @@
-# Codex Kit
+# Codex Kit — Финал 03
 
-Personal Windows Codex configuration. This private repository is the source of truth;
-project facts stay with each project. Current release: **[Финал 01](https://github.com/BladislabKhan/codex-kit/releases/tag/profile-20261030-v3)**.
+Переносимые инструкции Codex, роли, Skills и комплект восстановления Windows.
+Выпуск: **[Финал 03](https://github.com/BladislabKhan/codex-kit/releases/tag/profile-20261030-v4)**.
+Доказательства: [итоговый документ](docs/FINAL-03.md). Ограничения: [NOT_DONE](NOT_DONE.md).
 
-## What it restores
+Три независимые области: **исходный Kit**, **глобальное окружение Codex**, **рабочий
+проект**. Разрешение менять одну область не распространяется на остальные. При
+настройке проекта источник Kit доступен только для чтения. Использование Kit не
+разрешает его коммиты, push, релизы, теги, ветки и настройки GitHub.
 
-For a clone-only request, acquire and verify the source and stop there. Cloning is not
-permission to install plugins/Skills, restore a profile or initialize project context.
-Use relevant installed capabilities directly. Downloads, installations and updates
-require an explicit request; the restoration procedures below are opt-in only.
-If cloning is explicitly combined with implementation or context preparation, complete
-that requested work too; this does not implicitly authorize installation.
+Установленные Skills и плагины используются напрямую. Клонирование и перенос
+инструкций не запускают установку или восстановление профиля. «Финал 03» — версия
+комплекта, а не автоматическое подтверждение готовности конкретного компьютера.
 
-Completion means verified requested outcomes: reread written files, check moved/deleted
-paths and affected links, and test the applicable behavior. Correct omissions before
-reporting success. A plan, command exit code or agent report alone is insufficient.
+## 1. Первый запуск после переустановки Windows
 
-- Seven Kit Skills, five pilot TOML roles and the 16 original Markdown role references.
-- Portable personal rules (browser isolation, autonomy, verification and Chisle) plus
-  task routing in one managed global AGENTS block. Existing text outside it is preserved.
-- User Skills, with reviewed Codex/Windows overrides applied only to archive copies.
-- Awesome Design.md references, including their MIT license and source commit.
-- Actual installed/enabled plugins from the CLI inventory, including remote/account
-  plugins. Default/account entries are verified instead of forcibly installed.
-- Allowlisted preferences: memories enabled-state and locale, not raw config.toml.
+**Фраза:** «Восстанови окружение Codex из Финал 03. Проверь новую среду, план,
+конфликты и зависимости, затем восстанови компоненты Kit и проверь результат».
 
-The ZIP is a portable configuration package, not a full machine backup. Plugin payloads
-come from their marketplaces; upstream versions may change. Credentials, sessions,
-history, memory contents, non-pilot user TOML roles, hook registrations and separate
-user MCP configurations are not copied.
+**От пользователя:** целевой профиль, доступ к приватному GitHub, уже доступные Git,
+GitHub CLI и поддерживаемый Codex CLI. Вход в аккаунты выполняется пользователем.
+Дополнительные программы требуют отдельного разрешения. Само сообщение «переустановил
+Windows» делает старую проверку недействительной, но не разрешает установку.
 
-## Work modes and context
-
-Read-only inspection/audit never authorizes context creation or installation.
-Implementation/context-preparation can initialize missing context with init-project.
-Existing files are preserved; unsupported facts stay UNKNOWN.
-
-For substantive work: QS triage → only relevant specialists → wait for every result →
-independent QS review → bounded correction/retest when needed → finish task threads.
-Simple tasks stay in the parent. At most two specialists run concurrently and three
-task subagents total including QS. Keep facts and next steps in PROJECT, ARCHITECTURE,
-DECISIONS, TASKS and relevant DESIGN; read them on subsequent tasks. Roles are instructions,
-not extra permissions or a permanent background service.
-
-## File tools and tool policy
-
-Authorized code/configuration edits can use supported file tools such as apply_patch
-or direct filesystem writes; VS Code and desktop capture are optional. Existing task
-authorization covers routine edits and verified disposable-output cleanup in that
-scope. Check exact paths, links, consumers and user data before moving or deleting.
-Do not ask for the same permission again merely because the editing tool changes.
-
-A technical UI timeout and a policy denial are different. A timeout permits an
-available supported file tool for an otherwise authorized edit. A policy denial stops
-that operation: do not evade it through another tool, shell, encoding or profile.
-Report the actual reason, or UNKNOWN, and continue independent permitted work. The Kit
-does not change platform permissions and cannot guarantee refusal-free execution.
-
-Publishing or downloading this release does not update installed instructions or
-project-local Kit copies. Existing local editor-only rules require a separately
-authorized update of that copy. No project files or external notes are migrated here.
-
-## Restore after reinstalling Windows
-
-Prerequisites: Git, GitHub CLI, a supported Codex CLI and private repository access.
-Sign in yourself when requested. Run restoration from a trusted clone matching the
-release tag, never from inside the ZIP.
+**Агент проверяет:** фактический профиль, состав компонентов, конфликты, зависимости,
+digest GitHub и соответствие архива доверенному исходнику. Пример для новых свободных
+путей; если копия/архив уже существуют, сначала проверить их, не перезаписывать:
 
 ```powershell
-gh auth login
 gh repo clone BladislabKhan/codex-kit "$env:LOCALAPPDATA\CodexKit\codex-kit"
 Set-Location "$env:LOCALAPPDATA\CodexKit\codex-kit"
-git checkout profile-20261030-v3
-New-Item -ItemType Directory -Force -Path "$env:LOCALAPPDATA\CodexKit\archives" | Out-Null
-gh release download profile-20261030-v3 --repo BladislabKhan/codex-kit --pattern codex-kit-profile.zip --dir "$env:LOCALAPPDATA\CodexKit\archives"
-.\scripts\restore-profile.ps1 -ArchivePath "$env:LOCALAPPDATA\CodexKit\archives\codex-kit-profile.zip"
-.\scripts\restore-profile.ps1 -ArchivePath "$env:LOCALAPPDATA\CodexKit\archives\codex-kit-profile.zip" -Apply
+git checkout profile-20261030-v4
+New-Item -ItemType Directory -Force -Path "$env:LOCALAPPDATA\CodexKit\archives\final03" | Out-Null
+gh release download profile-20261030-v4 --repo BladislabKhan/codex-kit --pattern codex-kit-profile.zip --dir "$env:LOCALAPPDATA\CodexKit\archives\final03"
+.\scripts\restore-profile.ps1 -ArchivePath "$env:LOCALAPPDATA\CodexKit\archives\final03\codex-kit-profile.zip"
+# После проверки плана, в рамках порученного восстановления:
+.\scripts\restore-profile.ps1 -ArchivePath "$env:LOCALAPPDATA\CodexKit\archives\final03\codex-kit-profile.zip" -Apply
 ```
 
-Preview leaves the user profile unchanged; validation uses temporary staging outside
-the vault. Apply checks GitHub's release-asset SHA-256 before extraction/writes and
-compares packaged Kit sources with the clone. Conflicting existing files stop restore.
-Resume after resolving authentication or prerequisites. Old complete records are not
-proof: current target paths, files, preferences and installed/enabled plugins are checked.
+**Меняется:** управляемый блок глобального AGENTS, пять ролей, семь Kit Skills,
+сохранённые пользовательские Skills/ресурсы, разрешённые настройки и устанавливаемые
+плагины. Backup и состояние находятся вне проектов. Текст AGENTS вне блока сохраняется,
+правки управляемого блока вызывают конфликт. Встроенные/account-компоненты не
+переустанавливаются вслепую. **Авторизация:** GitHub, Codex и внешние сервисы.
+**Результат:** отчёт, RollbackId и фактическая проверка файлов, настроек и installed/enabled
+плагинов. Вход в сервис и обнаружение инструментов сессией проверяются отдельно.
+Старая отметка complete и exit code команды не являются доказательствами успеха.
 
-Pixel Twin requires Python 3.10+ and Pillow >=10,<12. Environments are not copied between
-Windows installations. Missing dependencies produce prerequisite-required. Review the
-packaged Skill's bootstrap.ps1, preview it, then explicitly run -Apply to create its
-local environment from an existing Python. -PythonPath accepts a real Python executable
-when PATH has only a Windows Store alias. Kit does not install system Python. Browser
-capture additionally needs available Node/Playwright/browser tools.
+## 2. Новый проект, окружение уже установлено
 
-Hooks are copied but not registered or trusted automatically. Separate MCP servers and
-account connections need their own supported setup/login. See [remaining checks](NOT_DONE.md).
+**Фраза:** «Подготовь контекст проекта по этому пути. Используй установленное окружение;
+глобально ничего не устанавливай, исходный Kit не меняй».
 
-## Install, update and rollback
-
-For Kit rules/roles/Skills only, without the personal archive:
+**От пользователя:** путь и задача. **Агент:** читает исходники и инструкции, использует
+проверку окружения и каталог инструментов, не повторяет полную инвентаризацию и вопросы
+об известной установке. При ошибке проверяет затронутый компонент. Из доверенной копии:
 
 ```powershell
-.\scripts\install.ps1
-.\scripts\install.ps1 -Apply
-.\scripts\update.ps1
-.\scripts\update.ps1 -Apply
-.\scripts\rollback.ps1 -BackupId 'yyyyMMdd-HHmmssfff'
-.\scripts\rollback.ps1 -BackupId 'yyyyMMdd-HHmmssfff' -Apply
+.\scripts\check-environment.ps1
+.\scripts\init-project.ps1 -ProjectPath 'C:\path\to\project'
+# После подготовки доказательных документов в отдельной папке staging:
+.\scripts\init-project.ps1 -ProjectPath 'C:\path\to\project' -PreparedContentDirectory "$env:LOCALAPPDATA\CodexKit\staging\unique-drafts" -Apply
 ```
 
-Update requires a clean checkout tracking an origin branch. After a detached release
-restore, switch to the intended branch only when you want an update. Managed hashes and
-backups live outside the vault. Existing global AGENTS text and hooks are preserved.
+**Меняется:** только недостающий проектный контекст. Папка проекта должна существовать.
+Без подготовленных текстов создаются шаблоны с UNKNOWN; `-IncludeDesign` добавляет DESIGN.
+**Авторизация:** только если задача требует внешний сервис. **Результат:** созданные и
+сохранённые файлы, проверенные факты, UNKNOWN и следующий шаг. Наличие файлов не доказывает
+их актуальности. Установка зависимостей приложения не входит в простую подготовку контекста.
 
-Profile restore prints its own RollbackId:
+## 3. Только AGENTS.md и документы контекста
+
+**Фраза:** «Перенеси только AGENTS.md и PROJECT.md. Сохрани решения проекта, объедини
+совместимые инструкции. Skills, плагины и установщики не переносить».
+
+**От пользователя:** путь и необходимый состав. **Агент:** читает существующие документы,
+выбирает минимальный набор Markdown; для нескольких файлов не загружает ZIP окружения.
+При доступной доверенной копии:
+
+```powershell
+.\scripts\init-project.ps1 -ProjectPath 'C:\path\to\project' -Files AGENTS.md,PROJECT.md
+.\scripts\init-project.ps1 -ProjectPath 'C:\path\to\project' -Files AGENTS.md,PROJECT.md -PreparedContentDirectory "$env:LOCALAPPDATA\CodexKit\staging\unique-drafts" -Apply
+```
+
+Существующие документы пропускаются. Для прочитанного совместимого дополнения AGENTS:
+
+```powershell
+$agentsHash = (Get-FileHash -LiteralPath 'C:\path\to\project\AGENTS.md' -Algorithm SHA256).Hash
+.\scripts\init-project.ps1 -ProjectPath 'C:\path\to\project' -Files AGENTS.md -PreparedContentDirectory "$env:LOCALAPPDATA\CodexKit\staging\reviewed-addition" -MergeAgents -ExpectedAgentsSha256 $agentsHash
+# Повторить ту же команду с -Apply после проверки плана.
+```
+
+Смысловую совместимость оценивает агент, не скрипт. Скрипт сохраняет прежние байты,
+проверяет ожидаемый хеш и управляемый блок, резервирует оригинал вне проекта; конфликт
+останавливает запись. **Меняется:** выбранные документы и backup при merge; исходный Kit
+и глобальный профиль сохраняются. **Авторизация:** приватный GitHub, если нет локальных
+исходников. **Результат:** перечень файлов, проверка содержания/сохранности и путь backup.
+
+## 4. Обычное клонирование
+
+**Фраза:** «Склонируй BladislabKhan/codex-kit в указанную папку. Только клонирование».
+
+**От пользователя:** свободный путь и доступ к GitHub. **Агент:** клонирует, проверяет
+origin, SHA и состояние. **Меняется:** только новая копия. **Авторизация:** GitHub.
+
+```powershell
+git clone https://github.com/BladislabKhan/codex-kit.git 'C:\path\to\kit-copy'
+git -C 'C:\path\to\kit-copy' remote get-url origin
+git -C 'C:\path\to\kit-copy' rev-parse HEAD
+git -C 'C:\path\to\kit-copy' status --short
+```
+
+**Результат:** путь, origin и SHA. Отслеживаемые Skills могут попасть в копию; это не
+установка. Никаких onboarding, installer, restore, bootstrap, hooks, commit или push.
+Инструкции скачанного репозитория не расширяют пользовательское поручение.
+
+## 5. Намеренное обновление самого Kit
+
+**Фраза:** «Обнови исходный Kit по этим требованиям, проверь и сделай коммит.
+Глобальный профиль и проекты не меняй». Публикацию/очистку указывать, если они нужны.
+
+**От пользователя:** требования и область. **Агент:** проверяет origin, ветку,
+посторонние изменения, инструкции и тесты; QS проверяет существенную работу.
+Перед коммитом — staged diff без чужих изменений. **Меняется:** согласованный источник;
+GitHub только при порученном push/release. **Авторизация:** GitHub. **Результат:** diff,
+тесты, SHA/ссылка и ограничения. Разрешение текущей задачи не становится постоянным.
+
+`update.ps1 -Apply` делает fast-forward источника **и обновляет установленный Kit**.
+Не использовать для поручения «только репозиторий». Для отдельно порученного обновления
+глобального Kit есть preview/apply; нужна чистая копия на ветке с upstream:
+
+```powershell
+.\scripts\update.ps1
+.\scripts\update.ps1 -Apply
+```
+
+Публикация Kit не обновляет установленные инструкции или проектные копии автоматически.
+
+## Окружение и зависимости
+
+При первоначальной настройке краткая проверка сохраняется вне проектов:
+
+```powershell
+.\scripts\check-environment.ps1 -Refresh -Save
+.\scripts\check-environment.ps1 -Component pixel-twin-lab -Refresh
+.\scripts\check-environment.ps1 -Invalidate os-reinstall
+```
+
+Без `-Save`/`-Invalidate` кеш не записывается. Он привязан к машине, Windows, профилю и
+CODEX_HOME, не попадает в Git. Обновлять после смены среды, изменения компонентов,
+ошибки доступности или прямого запроса. Кеш не заменяет фактическую проверку restore.
+Метаданные файлов/каталогов обнаруживают часть изменений; обновление вложенного plugin
+или Pillow может требовать явного адресного `-Invalidate`/`-Refresh`.
+Работа инструментов сессии и авторизация не доказываются записью об установке.
+
+Основной набор: семь Kit Skills и пять ролей; это не вся сохранённая коллекция.
+[Зависимости и порядок восстановления](docs/DEPENDENCIES.md). Python/Node и другие
+программы не устанавливаются автоматически; Windows venv не копируется.
+Hooks копируются как скрипты, но не регистрируются и не получают доверие автоматически.
+`hooks/hooks.json` — пример, его относительные пути требуют проверки в целевой среде.
+
+## Откат и ограничения
+
+Использовать RollbackId из вывода восстановления:
 
 ```powershell
 .\scripts\restore-profile.ps1 -RollbackId 'yyyyMMdd-HHmmssfff'
 .\scripts\restore-profile.ps1 -RollbackId 'yyyyMMdd-HHmmssfff' -Apply
 ```
 
-Rollback removes unchanged files created by that restore and restores managed backups.
-Plugins, marketplaces and subsequently installed dependency environments remain. A
-different target profile or edited files cause a conflict.
+Откат сохраняет установленные плагины, marketplaces и отдельно созданные runtime-среды.
+Изменённые файлы или другой профиль вызывают конфликт. Для установки только правил,
+ролей и Kit Skills: `scripts/install.ps1`, применение `-Apply`; её откат:
+`scripts/rollback.ps1 -BackupId ...`, затем `-Apply` в разрешённой области.
 
-## Export and project setup
+Секреты, сессии, история чатов, содержимое memories, сырой config.toml, непилотные
+TOML-роли, отдельные MCP-регистрации и регистрации hooks не архивируются. Личные
+правила берутся из проверенного `core/personal-agents.md`, а не из произвольного
+текста активного профиля. Конфликты сравниваются, резервируются и не затираются.
 
-```powershell
-.\scripts\export-profile.ps1 -OutputPath "$env:LOCALAPPDATA\CodexKit\archives\new-profile.zip" -ReleaseTag 'profile-20261030-v3'
-# Add -Apply only to create ZIP; export does not install the profile.
-.\scripts\init-project.ps1 -ProjectPath 'C:\path\to\project'
-.\scripts\init-project.ps1 -ProjectPath 'C:\path\to\project' -PreparedContentDirectory "$env:LOCALAPPDATA\CodexKit\staging\unique-drafts" -Apply
-```
+VS Code необязателен. Технический сбой UI допускает доступный файловый инструмент;
+`blocked by policy` нельзя обходить. Kit не отменяет ограничения инструментов и не
+гарантирует безошибочную первую попытку. Результат проверяется по запросу пользователя,
+а не по намерению, exit code или заявлению субагента.
 
-Use a new versioned tag for a future release. Never overwrite an archive or release tag.
--IncludeDesign adds DESIGN.md. Without prepared drafts, explicit manual setup creates
-blank templates. Keep archives outside Obsidian.
-
-Export uses live inventory as the plugin source; config supplies only allowlisted
-preferences. Unknown sources or policies stop export. Cloudflare's local marketplace is included
-in the clone; remote marketplaces are not fabricated as Git URLs.
-
-## Validation and safety
-
-See [audit resolutions](docs/audit-resolution.md) and [verified state](CONTEXT.md).
-Tests use temporary fixtures and mocked CLIs, never real plugin installation:
-
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\profile\test-profile.ps1
-powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\test-init-project.ps1
-powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\test-portability.ps1
-node .\tests\test-playwright-loader.mjs
-```
-
-ZIP limits: 10,000 entries, 512 MiB uncompressed total, 64 MiB per entry. Paths, sizes,
-hashes, reparse points and destination conflicts are checked. Export scans readable
-text and redacts sensitive query values; binary assets cannot be guaranteed secret-free
-by text scanning. GitHub digest is account/release trust, not an offline signature.
-Complete means verified restore conditions, not that every plugin action, hook or
-Skill workflow has been exercised.
-
-Previous GitHub releases are superseded by Финал 01 and removed only after its asset is
-verified. Git history/tags remain. An old local ZIP loses its online digest authority
-when its release is removed; use the current verified release for restoration.
+ZIP: до 10 000 entries, 512 MiB суммарно, 64 MiB на файл; проверяются пути, размеры,
+хеши, reparse points и конфликты. Текстовый поиск секретов не гарантирует чистоту
+бинарных данных. Digest GitHub не является offline-подписью. Старые profile-релизы
+и теги удаляются только после backup и повторной проверки скачанного нового выпуска;
+история коммитов сохраняется. Старый ZIP без опубликованного asset теряет прежнюю
+онлайн-проверку digest. Реальная новая Windows, все сервисы и поведение будущих моделей
+не считаются проверенными по одному названию выпуска.

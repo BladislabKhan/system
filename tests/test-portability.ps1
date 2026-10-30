@@ -19,6 +19,9 @@ foreach ($instruction in @($block, $rules)) {
 }
 $temp = Join-Path ([IO.Path]::GetTempPath()) ('codex-kit-portability-' + [guid]::NewGuid().ToString('N'))
 foreach ($instruction in @($rootRules, $block, $rules)) {
+    foreach ($required in @('Three independent scopes','read-only','instructions-only','CODEX_HOME','not become standing permission','not proof of a completed restore')) {
+        if ($instruction -notmatch [regex]::Escape($required)) { throw "Missing scope/cache contract: $required" }
+    }
     foreach ($required in @('not installation consent','already installed and available','explicit user request','requirement-to-evidence','confirm absence after deletion','do not call the whole task done')) {
         if ($instruction -notmatch [regex]::Escape($required)) { throw "Missing clone/completion contract: $required" }
     }

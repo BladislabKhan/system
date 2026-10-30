@@ -1,42 +1,39 @@
-# Codex Kit system context
+# Codex Kit — контекст
 
-Reviewed: 2026-10-30. Platform: Windows PowerShell 5.1-compatible scripts.
+Дата: 2026-10-30. Источник: https://github.com/BladislabKhan/codex-kit.
+Текущий комплект: Финал 03, тег profile-20261030-v4. Digest архива и SHA коммита
+публикуются в release metadata/notes, не внутри самоссылочного архива.
 
-Финал 01 distinguishes clone-only source acquisition from installation/onboarding.
-Installed Skills/plugins may be used directly within task scope; downloading,
-installing or updating them requires an explicit request. Completion requires
-requirement-to-evidence coverage and verification of final paths/files/runtime.
+Три независимые области: исходный Kit, глобальное окружение и целевой проект.
+Project setup не разрешает менять источник или устанавливать компоненты.
+Clone-only завершается проверкой копии. Instructions-only переносит выбранные
+Markdown-документы, сохраняет существующие, поддерживает проверенное дополнение AGENTS.
+Подготовка контекста, аудит, реализация и восстановление — отдельные объёмы поручения.
 
-Private source: https://github.com/BladislabKhan/codex-kit.
-Local clone: C:\Users\zxcursad\codex-kit. Project facts stay in each project.
-The original 35-file import remains in baseline 1e61728; its historical backup is
-outside Obsidian. Sixteen role references remain in agents/profiles; their original
-versions are preserved in the baseline history.
+PowerShell 5.1. Семь Kit Skills, пять пилотных ролей, шестнадцать исторических Markdown
+профилей. Исходный импорт 35 файлов остаётся в baseline 1e61728 и истории Git.
+Личные правила из core/personal-agents.md и router составляют управляемый глобальный
+блок; текст вне блока сохраняется. Никаких фактов конкретного проекта в шаблонах.
 
-Five pilot roles: project-analyst, quality-supervisor, frontend-engineer, qa-engineer,
-workflow-engineer. Seven Kit Skills cover onboarding, context sync, completion, code
-quality, modular development, prototyping and performance. Reviewed portable personal
-rules and routing compose the managed CODEX-KIT block. Other global text and hooks
-registrations are preserved.
+Restore привязан к целевым корням и перепроверяет реальные файлы/настройки/компоненты.
+CLI inventory сверяется с config по точным идентификаторам; несовпадения и исключения
+показываются отдельно, неизвестные aliases не выдумываются. Installed/enabled не равны
+доступности инструмента в сессии или успешному входу в сервис.
 
-The 2026-10-30 changes address live plugin inventory, remote/default/local sources,
-verification of actual restore state, and safe target-specific resume. Reviewed
-archive-only overrides fix Codex/Windows instructions. Awesome Design.md is bundled
-with its license. Pixel Twin declares Python/Pillow requirements and provides an
-explicit local bootstrap; missing prerequisites prevent a misleading complete status.
+Readiness cache хранится в LOCALAPPDATA/CodexKit/environment, привязан к машине,
+Windows и профилю/CODEX_HOME. Preview не сохраняет кеш. Save/Invalidate явные;
+повторная задача использует кеш и каталог инструментов, локальная ошибка — targeted
+refresh. Смена среды/компонентов инвалидирует прошлое знание. Restore не доверяет кешу.
 
-The follow-up release defines supported file-tool editing without mandatory VS Code,
-reuse of task authorization and exact-path checks for scoped cleanup. Technical UI
-failures allow an otherwise permitted tool; policy denials must not be bypassed.
-Core rules, project templates, relevant Skills and workflow/frontend role pairs agree.
-No permission settings, installation scripts or platform safeguards are weakened.
+Reviewed overrides меняют только архивные копии update-cli-config, create-subagent,
+web-clone и Pixel Twin. Awesome toolkit сохраняется с лицензией; Pixel требует
+свежей локальной Python/Pillow среды. Новые программы не устанавливаются без разрешения.
 
-Release: profile-20261030-v3, title Финал 01. SHA-256 is recorded in GitHub asset metadata
-and release notes, outside the self-referential source archive.
-Verification evidence is recorded in docs/audit-resolution.md. Tests use temporary
-fixtures and mock CLIs. Real marketplace installation, fresh Windows restoration,
-hook events and all individual Skill workflows remain NOT TESTED.
+Hooks — скрипты и пример регистрации, не автоматически доверенная регистрация.
+Наличие контекста не означает актуальность. QS проверяет назначенную задачу, не
+работает постоянным сервисом. Реальные ограничения: NOT_DONE.md.
 
-Only the canonical repository and release are in scope. Installed profiles,
-project-local Kit copies, sites and external notes are not updated. Their previous
-instructions and release links remain unchanged until separately authorized.
+Итоговая матрица, виды проверок и воспроизводимые команды: docs/FINAL-03.md.
+Предыдущий итоговый документ сохранён вне публикуемого комплекта и заменён этим выпуском.
+Обновление исходника/релиза не изменяет активный профиль, проекты или внешние заметки.
+Разрешение выпуска и очистки действует только в текущей задаче.

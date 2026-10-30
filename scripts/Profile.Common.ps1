@@ -133,7 +133,7 @@ function ConvertFrom-ProfileTomlScalar([string]$Value) {
     return $null
 }
 
-function Read-ProfileCodexConfig([string]$Path, [switch]$PreferencesOnly) {
+function Read-ProfileCodexConfig([string]$Path, [switch]$PreferencesOnly, [switch]$IncludeDisabled) {
     if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { throw 'Codex config.toml is missing.' }
     Assert-ProfileNoReparsePath $Path
     $lines = [IO.File]::ReadAllLines($Path)
@@ -170,10 +170,11 @@ function Read-ProfileCodexConfig([string]$Path, [switch]$PreferencesOnly) {
                 $markets[$market].source = ConvertFrom-ProfileTomlScalar $Matches[1]
             }
         }
-        if ($null -ne $pluginSection -and $line -match '^\s*enabled\s*=\s*(true|false)\s*(?:#.*)?$' -and $Matches[1] -eq 'true') {
+        if ($null -ne $pluginSection -and $line -match '^\s*enabled\s*=\s*(true|false)\s*(?:#.*)?$' -and ($IncludeDisabled -or $Matches[1] -eq 'true')) {
+            $enabled = $Matches[1] -eq 'true'
             $parts = $pluginSection -split '@',2
-            if ($parts.Count -eq 2) { $plugins.Add([pscustomobject]@{ id=$parts[0]; marketplace=$parts[1] }) }
-            else { $plugins.Add([pscustomobject]@{ id=$pluginSection; marketplace=[string]$pluginMarketplace }) }
+            if ($parts.Count -eq 2) { $plugins.Add([pscustomobject]@{ id=$parts[0]; marketplace=$parts[1]; enabled=$enabled }) }
+            else { $plugins.Add([pscustomobject]@{ id=$pluginSection; marketplace=[string]$pluginMarketplace; enabled=$enabled }) }
         }
         if ($null -ne $pluginSection -and $line -match '^\s*marketplace\s*=\s*("[^"]+"|''[^'']+'')') {
             $pluginMarketplace = ConvertFrom-ProfileTomlScalar $Matches[1]
@@ -201,7 +202,7 @@ function Read-ProfileCodexConfig([string]$Path, [switch]$PreferencesOnly) {
     }
 }
 
-function Get-ProfilePluginInventory {
+function Get-ProfilePluginInventory([switch]$IncludeExcluded) {
     $cmd = Get-Command codex -ErrorAction SilentlyContinue
     if ($null -eq $cmd) { throw 'Codex CLI is missing; plugin inventory cannot be verified.' }
     try { $output = @(& $cmd.Source plugin list --json 2>&1) }
@@ -215,7 +216,7 @@ function Get-ProfilePluginInventory {
             if (-not $plugin.PSObject.Properties[$key]) { throw 'Codex plugin inventory entry is incomplete.' }
         }
         if ($plugin.installed -isnot [bool] -or $plugin.enabled -isnot [bool]) { throw 'Codex plugin inventory flags are invalid.' }
-        if ($plugin.installed -and $plugin.enabled) { $plugin }
+        if ($IncludeExcluded -or ($plugin.installed -and $plugin.enabled)) { $plugin }
     }
 }
 
@@ -239,9 +240,31 @@ function ConvertTo-ProfilePluginManifest([object[]]$Inventory) {
         } else { throw "MISSING portable marketplace source for installed plugin: $id@$market" }
         if ($markets.ContainsKey($market) -and (($markets[$market].type -ne $record.type) -or ($markets[$market].source -cne $record.source))) { throw "CONFLICT marketplace sources: $market" }
         $markets[$market] = $record
-        $plugins.Add([pscustomobject]@{ id=$id; marketplace=$market; installPolicy=$policy; restoreMethod=$(if ($policy -eq 'INSTALLED_BY_DEFAULT') { 'account' } else { 'install' }) })
+        $plugins.Add([pscustomobject]@{ id=$id; marketplace=$market; installPolicy=$policy; restoreMethod=$(if ($policy -eq 'INSTALLED_BY_DEFAULT' -or $record.type -eq 'builtin') { 'account' } else { 'install' }) })
     }
     [pscustomobject]@{ plugins=@($plugins | Sort-Object marketplace,id -Unique); marketplaces=@($markets.Values | Sort-Object name) }
+}
+
+function Get-ProfilePluginReconciliation([object[]]$Inventory,[object[]]$Configured) {
+    if ($null -eq $Inventory) { $Inventory=@() }
+    if ($null -eq $Configured) { $Configured=@() }
+    $rows = New-Object System.Collections.Generic.List[object]
+    foreach ($p in $Inventory) {
+        $id = [string]$p.name+'@'+[string]$p.marketplaceName
+        if ($id -cnotmatch '^[A-Za-z0-9._-]+@[A-Za-z0-9._-]+$') { throw 'Invalid CLI plugin identity.' }
+        $matches = @($Configured | Where-Object { ([string]$_.id+'@'+[string]$_.marketplace) -ceq $id })
+        $configEnabled = if ($matches.Count) { [bool]$matches[0].enabled } else { $null }
+        $kind = if ($p.marketplaceName -in @('openai-bundled','openai-primary-runtime','openai-curated')) { 'builtin' } elseif ($p.PSObject.Properties['installPolicy'] -and $p.installPolicy -eq 'INSTALLED_BY_DEFAULT') { 'account' } else { 'installable' }
+        $included = $p.installed -and $p.enabled
+        $rows.Add([pscustomobject]@{ id=$id; kind=$kind; installed=[bool]$p.installed; enabled=[bool]$p.enabled; configuredEnabled=$configEnabled; reconciliation=$(if (-not $matches.Count) {'cli-only'} elseif ($configEnabled -ne $p.enabled) {'enabled-mismatch'} else {'matched'}); selection=$(if ($included) {'included'} else {'excluded'}); session='NOT TESTED'; authorization='NOT TESTED'; action=$(if ($included) {'Use when available in session; verify service login when needed.'} elseif ($kind -in @('builtin','account')) {'Sign in/enable in Codex; do not force-install.'} else {'Excluded; install/enable only with explicit authorization.'}) })
+    }
+    foreach ($p in $Configured) {
+        $id = [string]$p.id+'@'+[string]$p.marketplace
+        if ($id -cnotmatch '^[A-Za-z0-9._-]+@(?:[A-Za-z0-9._-]+)?$') { throw 'Invalid config plugin identity.' }
+        if (@($rows | Where-Object { $_.id -ceq $id }).Count) { continue }
+        $rows.Add([pscustomobject]@{ id=$id; kind='unresolved'; installed=$null; enabled=$null; configuredEnabled=[bool]$p.enabled; reconciliation='config-only'; selection='excluded'; session='NOT TESTED'; authorization='NOT TESTED'; action='Resolve exact CLI identifier; no alias or installation inferred from config.' })
+    }
+    @($rows | Sort-Object id)
 }
 
 function Get-ProfileSafeFiles([string]$Root,[string]$RelativePrefix) {
