@@ -34,6 +34,6 @@ Hooks — скрипты и пример регистрации, не автом
 работает постоянным сервисом. Реальные ограничения: NOT_DONE.md.
 
 Текущая проверка и совместимость: docs/releases/SYSTEM-01.md. Исторический отчёт FINAL-03 сохранён в docs/releases/.
-Локальный независимый прогон tests/run-tests.ps1: PASS (profile93, environment20, project68, hooks25, структура/14 отрицательных манифестов, portability, Node, Git update/rollback и legacy install/rollback). Hosted CI и опубликованный ZIP проверяются отдельно перед объявлением выпуска готовым.
+Локальный независимый прогон tests/run-tests.ps1: PASS (profile93, environment20, project68, hooks25, структура/14 отрицательных манифестов, portability, Node, Git update/rollback и legacy install/rollback). Первый hosted CI выявил BOM во входном JSON hooks; исправление повторно проверено локально (hooks29, обычный/UTF-8 console). Повторный hosted CI и опубликованный ZIP проверяются отдельно перед объявлением выпуска готовым.
 Обновление исходника/релиза не изменяет активный профиль, проекты или внешние заметки.
 Текущая задача разрешает новый выпуск System; прежние релизы и теги сохраняются.

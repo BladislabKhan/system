@@ -8,7 +8,7 @@ function Assert-True([bool]$Condition, [string]$Message) {
     if (-not $Condition) { throw $Message }
     $script:assertions++
 }
-function Invoke-Hook([string]$Command, [string]$InputJson) {
+function Invoke-Hook([string]$Command, [string]$InputJson, [bool]$WithBom=$false) {
     if ($Command -notmatch '^powershell.exe (.+)$') { throw 'Unexpected hook executable.' }
     $start = New-Object Diagnostics.ProcessStartInfo
     $start.FileName = 'powershell.exe'
@@ -19,14 +19,23 @@ function Invoke-Hook([string]$Command, [string]$InputJson) {
     $start.RedirectStandardInput = $true
     $start.RedirectStandardOutput = $true
     $start.RedirectStandardError = $true
-    $process = [Diagnostics.Process]::Start($start)
+    $start.StandardOutputEncoding = $utf8
+    $start.StandardErrorEncoding = $utf8
+    # Process.StandardInput otherwise adds the parent console encoding's preamble.
+    $originalInputEncoding = [Console]::InputEncoding
     try {
-        $process.StandardInput.Write($InputJson)
-        $process.StandardInput.Close()
+        [Console]::InputEncoding = $utf8
+        $process = [Diagnostics.Process]::Start($start)
+    } finally { [Console]::InputEncoding = $originalInputEncoding }
+    try {
+        $bytes = $utf8.GetBytes($InputJson)
+        if ($WithBom) { $bytes = [byte[]]@(239,187,191) + $bytes }
+        $process.StandardInput.BaseStream.Write($bytes,0,$bytes.Length)
+        $process.StandardInput.BaseStream.Close()
         $output = $process.StandardOutput.ReadToEnd()
         $errorText = $process.StandardError.ReadToEnd()
         $process.WaitForExit()
-        Assert-True ($process.ExitCode -eq 0 -and [string]::IsNullOrEmpty($errorText)) 'Hook process failed.'
+        Assert-True ($process.ExitCode -eq 0 -and [string]::IsNullOrEmpty($errorText)) "Synthetic hook process failed: exit=$($process.ExitCode), stderr=$errorText"
         return $output.Trim()
     }
     finally { $process.Dispose() }
@@ -46,17 +55,21 @@ try {
         $commands[$eventName] = $hook.command
     }
     Assert-True ($commands.SessionStart -ne $commands.Stop) 'Events use duplicate commands.'
-    $project = Join-Path $testRoot 'project'
+    $project = Join-Path $testRoot ('project-'+[char]0x041F)
     $nested = Join-Path $project 'src\nested'
     New-Item -ItemType Directory -Path $nested -Force | Out-Null
     foreach ($name in @('AGENTS.md','PROJECT.md')) { [IO.File]::WriteAllText((Join-Path $project $name), '# Fixture facts', $utf8) }
     $inputJson = @{ cwd = $nested } | ConvertTo-Json -Compress
     $startResult = (Invoke-Hook $commands.SessionStart $inputJson) | ConvertFrom-Json
-    Assert-True ($startResult.hookSpecificOutput.hookEventName -eq 'SessionStart') 'Wrong hook event output.'
+    Assert-True ($startResult.hookSpecificOutput.hookEventName -eq 'SessionStart') "Wrong synthetic hook event output: fixture=$nested, parsed=$($startResult | ConvertTo-Json -Compress)"
     Assert-True ($startResult.hookSpecificOutput.additionalContext.Contains($project)) 'Hook did not discover project root from nested cwd.'
     Assert-True ($startResult.hookSpecificOutput.additionalContext -match 'Missing: ARCHITECTURE.md, DECISIONS.md, TASKS.md') 'Hook did not report missing context.'
     $stopResult = (Invoke-Hook $commands.Stop $inputJson) | ConvertFrom-Json
     Assert-True ($stopResult.systemMessage -match 'Context was not updated automatically') 'Stop hook claimed automatic update.'
+    $bomStart = (Invoke-Hook $commands.SessionStart $inputJson $true) | ConvertFrom-Json
+    $bomStop = (Invoke-Hook $commands.Stop $inputJson $true) | ConvertFrom-Json
+    Assert-True ($bomStart.hookSpecificOutput.hookEventName -eq 'SessionStart' -and $bomStart.hookSpecificOutput.additionalContext.Contains($project)) 'UTF-8 BOM start event lost Unicode project path.'
+    Assert-True ($bomStop.systemMessage.Contains($project)) 'UTF-8 BOM stop event lost Unicode project path.'
     Assert-True (@(Get-ChildItem -LiteralPath $project -File).Count -eq 2) 'Hooks wrote missing project files.'
     foreach ($name in @('ARCHITECTURE.md','DECISIONS.md','TASKS.md')) { [IO.File]::WriteAllText((Join-Path $project $name), '# Old fixture facts; presence is not freshness', $utf8) }
     Assert-True ([string]::IsNullOrEmpty((Invoke-Hook $commands.Stop $inputJson))) 'Complete-file Stop should remain silent.'

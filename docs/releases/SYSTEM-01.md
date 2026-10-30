@@ -22,7 +22,9 @@
 
 ## Локальная проверка
 
-Независимый родительский запуск `powershell.exe -NoProfile -ExecutionPolicy Bypass -File tests/run-tests.ps1` завершился PASS: profile — 93 assertions, environment — 20, project — 68, hooks — 25; проверка структуры, синтаксиса, ссылок, общего раздела и 14 некорректных манифестов — PASS; portability и Node — PASS.
+Независимый родительский запуск `powershell.exe -NoProfile -ExecutionPolicy Bypass -File tests/run-tests.ps1` завершился PASS: profile — 93 assertions, environment — 20, project — 68, hooks — 25; проверка структуры, синтаксиса, ссылок, общего раздела и 14 некорректных манифестов — PASS; portability и Node — PASS. После описанного ниже исправления hooks отдельно проверены повторно: 29 assertions в обычном и UTF-8 console режимах.
+
+Первый hosted CI выявил UTF-8 BOM во входном JSON hooks: прежний Console.In сохранял BOM, а разбор JSON прекращался. Ошибка воспроизведена локально. Оба hook теперь читают поток с распознаванием BOM; тесты явно передают UTF-8 с BOM/без BOM и путь с кириллицей. Повторный hosted CI обязателен перед выпуском.
 
 Реальный локальный Git remote подтвердил install → fast-forward update → rollback без сетевой отправки. Установка прежнего выпуска → новая установка → откат восстановили точные хеши прежних правил и install-manifest, сохранив backup. Profile tests используют mock CLI для export/restore, конфликтов, повторов, прерывания и проверки provenance.
 

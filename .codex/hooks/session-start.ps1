@@ -23,7 +23,8 @@ function Get-ProjectRoot([string]$StartPath) {
 }
 
 try {
-    $raw = [Console]::In.ReadToEnd()
+    $reader = New-Object IO.StreamReader([Console]::OpenStandardInput(),$utf8,$true)
+    try { $raw = $reader.ReadToEnd() } finally { $reader.Dispose() }
     $event = $raw | ConvertFrom-Json
     $cwd = [string]$event.cwd
     if ([string]::IsNullOrWhiteSpace($cwd)) { $cwd = (Get-Location).Path }
