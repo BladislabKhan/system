@@ -6,7 +6,7 @@ foreach($key in @('USERPROFILE','CODEX_HOME','LOCALAPPDATA','PSModuleAnalysisCac
 try {
     New-Item -ItemType Directory -Path $sandbox | Out-Null
     $archive=Join-Path $sandbox 'legacy.zip'; $legacy=Join-Path $sandbox 'legacy'
-    # Peeled commit of the preserved profile-20261030-v4 annotated release tag.
+    # Pinned historical release commit remains available after its obsolete tag is removed.
     & git -C $repo archive --format=zip --output=$archive df9187c0edee741a767c7b959835ad268141c7e3
     if($LASTEXITCODE -ne 0) { throw 'Verified legacy commit is unavailable; fetch repository history for this test.' }
     Expand-Archive -LiteralPath $archive -DestinationPath $legacy
